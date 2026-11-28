@@ -1,3 +1,4 @@
+import DesignSystemPage from './pages/DesignSystemPage'
 import AdminPage from './pages/AdminPage'
 import AnalyticsPage from './pages/AnalyticsPage'
 import FriendsPage from './pages/FriendsPage'
@@ -30,6 +31,7 @@ const router = createBrowserRouter([
     { path: '/workspaces/:workspaceId', element: <WorkspacesPage /> },
     { path: '/dashboard', element: <Dashboard /> },
     { path: '/analytics', element: <AnalyticsPage /> },
+    { path: '/disign', element: <DesignSystemPage /> },
     { path: '/developer', element: <DeveloperPage /> },
     { path: '/admin', element: <Navigate to="/admin/users" replace /> },
     { path: '/admin/users', element: <AdminPage /> },

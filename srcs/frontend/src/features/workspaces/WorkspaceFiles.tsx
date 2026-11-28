@@ -1,3 +1,4 @@
+import { DataTable } from '../../components/DesignComponents'
 import { useRef, useState } from 'react'
 import type { SharedFile } from './workspace-preview-data'
 import { PANEL, PRIMARY } from './workspace-styles'
@@ -43,8 +44,7 @@ export function WorkspaceFiles({ name, files, onUpload }: {
       <section className={PANEL}>
         <h2 className="mb-3 font-medium">Workspace files ({files.length})</h2>
         {files.length === 0 ? <p className="text-sm text-muted">No files yet.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-100 text-left text-sm">
+          <DataTable className="min-w-100">
               <thead className="text-xs uppercase text-muted">
                 <tr><th className="pb-2">File name</th><th>Uploaded by</th><th>Size</th><th>Updated</th></tr>
               </thead>
@@ -55,8 +55,7 @@ export function WorkspaceFiles({ name, files, onUpload }: {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </DataTable>
         )}
       </section>
     </div>

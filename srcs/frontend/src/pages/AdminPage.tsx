@@ -1,3 +1,4 @@
+import { Badge, Pagination } from '../components/DesignComponents'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import AppShell from '../components/AppShell'
@@ -135,7 +136,7 @@ export default function AdminPage() {
                       <span className="wrap-anywhere">{user.name}</span>
                     </span>
                     <span className="text-muted wrap-anywhere">{user.email}</span>
-                    <span className="w-fit rounded-full bg-foreground/5 px-2 py-1 text-xs text-info"><span className="sr-only">Role: </span>{user.role}</span>
+                    <Badge><span className="sr-only">Role: </span>{user.role}</Badge>
                     <span className={user.active ? 'text-emerald-400' : 'text-danger'}><span className="sr-only">Status: </span>{user.active ? 'Active' : 'Disabled'}</span>
                     <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-1">
                       <button type="button" onClick={() => openForm(user)} aria-label={`Edit ${user.name}`} className={ACTION}>Edit</button>
@@ -152,13 +153,7 @@ export default function AdminPage() {
               {!matches.length && <p className="text-sm text-muted">No users match your filters.</p>}
             </section>
 
-            {lastPage > 0 && (
-              <div className="flex items-center justify-end gap-2 text-sm">
-                <button type="button" className={`${ACTION} disabled:opacity-50`} disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
-                <span className="text-muted">{currentPage + 1} / {lastPage + 1}</span>
-                <button type="button" className={`${ACTION} disabled:opacity-50`} disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}>Next</button>
-              </div>
-            )}
+            <Pagination page={currentPage} pageCount={lastPage + 1} onChange={setPage} />
           </>
         )}
 

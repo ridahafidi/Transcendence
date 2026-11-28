@@ -1,3 +1,4 @@
+import { ProgressBar } from '../components/DesignComponents'
 import AppShell from '../components/AppShell'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -51,9 +52,7 @@ function WorkspaceCard({ workspace }: { workspace: Workspace }) {
           </span>
         </div>
         <p className="mt-2 truncate text-sm text-muted" title={description}>{description || 'No description'}</p>
-        <div role="progressbar" aria-label={`${name} task progress`} aria-valuenow={progress} className="mt-3 h-1.5 rounded-full bg-foreground/5">
-          <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
-        </div>
+        <div className="mt-3"><ProgressBar value={progress} label={`${name} task progress`} /></div>
         <div className="mt-3 flex items-center justify-between gap-2">
           <ul className="flex min-h-8 -space-x-2" aria-label="Workspace members" role="list">
             {members.map((member, index) => (

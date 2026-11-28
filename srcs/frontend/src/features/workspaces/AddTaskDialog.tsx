@@ -1,3 +1,4 @@
+import { Modal, Select } from '../../components/DesignComponents'
 import { useRef } from 'react'
 import type { FormEvent } from 'react'
 import { CONTROL, PRIMARY } from './workspace-styles'
@@ -25,11 +26,11 @@ export default function AddTaskDialog({ onAdd }: { onAdd: (task: TaskDraft) => v
   return (
     <>
       <button type="button" className={`cursor-pointer ${PRIMARY}`} onClick={() => dialog.current?.showModal()}>Add task</button>
-      <dialog
+      <Modal
         ref={dialog}
         aria-labelledby="add-task-title"
         onClose={() => form.current?.reset()}
-        className="m-auto w-11/12 max-w-md rounded-xl border border-foreground/15 bg-surface p-5 text-foreground backdrop:bg-black/60 sm:p-6"
+        className="sm:p-6"
       >
         <form ref={form} className="grid gap-4" onSubmit={submit}>
           <h2 id="add-task-title" className="text-xl font-semibold">Add task</h2>
@@ -43,16 +44,16 @@ export default function AddTaskDialog({ onAdd }: { onAdd: (task: TaskDraft) => v
           </label>
           <label className="grid gap-1 text-sm">
             Priority
-            <select name="priority" defaultValue="Medium" className={`${CONTROL} scheme-light [&>option]:bg-white [&>option]:text-black`}>
+            <Select name="priority" defaultValue="Medium">
               {PRIORITIES.map((priority) => <option key={priority}>{priority}</option>)}
-            </select>
+            </Select>
           </label>
           <div className="flex justify-end gap-2">
             <button type="button" className={`cursor-pointer ${CONTROL}`} onClick={() => dialog.current?.close()}>Cancel</button>
             <button type="submit" className={`cursor-pointer ${PRIMARY}`}>Create task</button>
           </div>
         </form>
-      </dialog>
+      </Modal>
     </>
   )
 }

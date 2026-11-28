@@ -1,3 +1,4 @@
+import { Card, Tabs, Toast } from '../components/DesignComponents'
 import { useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import AppShell from '../components/AppShell'
@@ -95,7 +96,7 @@ function ProfileSettingsForm() {
           <button type="submit" className={PRIMARY} disabled={isReading}>Save changes</button>
           <button type="button" className={SECONDARY} disabled={isReading} onClick={() => { setDraft(readProfile()); setStatus('') }}>Cancel</button>
         </div>
-        {status && <p className="text-sm text-muted" role="status">{status}</p>}
+        {status && <Toast>{status}</Toast>}
       </section>
     </form>
   )
@@ -103,7 +104,7 @@ function ProfileSettingsForm() {
 
 function LinkedAccounts() {
   return (
-    <section className={PANEL}>
+    <Card>
       <h2 className="font-medium">42 linked account</h2>
       <div className="mt-3 flex items-center gap-3">
         <span className="grid size-9 place-items-center rounded-full bg-info text-sm text-background" aria-hidden="true">42</span>
@@ -112,7 +113,7 @@ function LinkedAccounts() {
           <p className="text-xs text-muted">Account linking requires a connected Nexa account.</p>
         </div>
       </div>
-    </section>
+    </Card>
   )
 }
 
@@ -157,13 +158,7 @@ export default function SettingsPage() {
           <h1 className="text-2xl font-semibold">Settings</h1>
           <p className="text-sm text-muted">Manage your account</p>
         </header>
-        <div className="flex flex-wrap gap-x-5 border-b border-foreground/15" role="group" aria-label="Settings views">
-          {TABS.map((label) => (
-            <button type="button" key={label} aria-pressed={tab === label} onClick={() => setTab(label)} className="cursor-pointer border-b-2 border-transparent py-2 text-sm text-muted hover:text-foreground aria-pressed:border-primary aria-pressed:text-primary">
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs label="Settings views" options={TABS} value={tab} onChange={setTab} />
         {tab === 'Profile' && <ProfileSettingsForm />}
         {tab === 'Security' && <SecuritySettings />}
         {tab === 'Linked accounts' && <LinkedAccounts />}
