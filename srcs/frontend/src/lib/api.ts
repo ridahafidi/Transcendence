@@ -35,6 +35,7 @@ api.interceptors.response.use(
         try {
             await refreshSession();
             return api(originalRequest);
+        }
         catch (refreshError) {
             return Promise.reject(refreshError);
         }
