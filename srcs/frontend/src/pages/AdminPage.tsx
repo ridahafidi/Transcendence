@@ -1,4 +1,5 @@
-import { Badge, Pagination } from '../components/DesignComponents'
+import { Badge } from '../components/Badge'
+import { Pagination } from '../components/Pagination'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import AppShell from '../components/AppShell'

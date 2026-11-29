@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Modal } from '../../components/DesignComponents'
+import { Modal } from '../../components/Modal'
 import { activityInRange, DASHBOARD_METRICS } from './dashboard-preview-data'
 import type { ActivityDay, DateRange } from './dashboard-preview-data'
 

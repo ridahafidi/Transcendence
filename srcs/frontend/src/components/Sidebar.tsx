@@ -1,4 +1,4 @@
-import { Avatar } from './DesignComponents'
+import { Avatar } from './Avatar'
 import { profileInitials } from '../features/settings/profile-preview'
 import type { ProfileSettings } from '../features/settings/profile-preview'
 

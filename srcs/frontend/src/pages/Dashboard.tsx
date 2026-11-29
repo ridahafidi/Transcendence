@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AppShell from '../components/AppShell'
-import { Badge, Card } from '../components/DesignComponents'
+import { Badge } from '../components/Badge'
+import { Card } from '../components/Card'
 import { DashboardCharts } from '../features/dashboard/DashboardCharts'
 import DashboardExport from '../features/dashboard/DashboardExport'
 import {

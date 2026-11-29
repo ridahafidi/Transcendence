@@ -1,4 +1,4 @@
-import { DataTable } from '../../components/DesignComponents'
+import { DataTable } from '../../components/DataTable'
 import { useRef, useState } from 'react'
 import type { SharedFile } from './workspace-preview-data'
 import { PANEL, PRIMARY } from './workspace-styles'

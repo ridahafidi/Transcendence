@@ -1,4 +1,4 @@
-import { ProgressBar } from '../components/DesignComponents'
+import { ProgressBar } from '../components/ProgressBar'
 import AppShell from '../components/AppShell'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'

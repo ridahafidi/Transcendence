@@ -3,9 +3,17 @@ import type { ReactNode } from 'react'
 import AppShell from '../components/AppShell'
 import Button from '../components/Button'
 import Input from '../components/Input'
-import {
-  Avatar, Badge, Card, DataTable, Dropdown, Modal, Pagination, ProgressBar, Select, Tabs, Toast,
-} from '../components/DesignComponents'
+import { Avatar } from '../components/Avatar'
+import { Badge } from '../components/Badge'
+import { Card } from '../components/Card'
+import { DataTable } from '../components/DataTable'
+import { Dropdown } from '../components/Dropdown'
+import { Modal } from '../components/Modal'
+import { Pagination } from '../components/Pagination'
+import { ProgressBar } from '../components/ProgressBar'
+import { Select } from '../components/Select'
+import { Tabs } from '../components/Tabs'
+import { Toast } from '../components/Toast'
 
 const PALETTE = [
   { name: 'Primary', color: 'bg-primary', hex: '#FBBF24' },

@@ -1,4 +1,5 @@
-import { Modal, Select } from '../../components/DesignComponents'
+import { Modal } from '../../components/Modal'
+import { Select } from '../../components/Select'
 import { useRef } from 'react'
 import type { FormEvent } from 'react'
 import { CONTROL, PRIMARY } from './workspace-styles'

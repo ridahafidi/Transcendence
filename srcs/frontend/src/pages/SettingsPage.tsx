@@ -1,4 +1,6 @@
-import { Card, Tabs, Toast } from '../components/DesignComponents'
+import { Card } from '../components/Card'
+import { Tabs } from '../components/Tabs'
+import { Toast } from '../components/Toast'
 import { useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import AppShell from '../components/AppShell'

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import Sidebar, { SidebarIcon } from './Sidebar'
-import { Avatar, Dropdown } from './DesignComponents'
+import { Avatar } from './Avatar'
+import { Dropdown } from './Dropdown'
 import { profileInitials, readProfile, watchProfile } from '../features/settings/profile-preview'
 
 function NotificationButton() {
