@@ -16,3 +16,11 @@
   --color-danger: #ff6b76;
   --color-info: #608dee;
 }
+
+@layer base {
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+@custom-variant tall (@media (min-height: 48rem))

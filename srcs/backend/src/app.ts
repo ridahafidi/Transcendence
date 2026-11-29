@@ -1,20 +1,15 @@
-import { sessionMiddleware } from './config/session.ts';
-import authRoutes from './modules/auth/auth.routes.ts';
-
-import express, {
-    type Express,
-    type Request,
-    type Response
-} from 'express';
-
-import { pool } from './config/database.ts';
+import { sessionMiddleware } from '@/config/session';
+import authRoutes from '@/modules/auth/routes/auth.routes';
+import cookieParser from 'cookie-parser';
+import express, { type Express, type Request, type Response } from 'express';
+import { pool } from '@/config/database';
+import { authenticate } from '@/modules/auth/middlewares/authenticate';
 
 const app: Express = express();
-
 app.use(sessionMiddleware);
 app.use(express.json());
-
-app.use('/api/auth', authRoutes);
+app.use(cookieParser());
+app.use('/api/v1/auth', authRoutes);
 
 app.get('/health', (_req: Request, res: Response) => {
     res.status(200).json({
@@ -40,8 +35,11 @@ app.get('/health/db', async (_req: Request, res: Response) => {
     }
 });
 
-const PORT = Number(process.env.PORT ?? 3000);
-
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Backend listening on port ${PORT}`);
+app.get('/api/v1/test/protected', authenticate, (req, res) => {
+    res.json({
+        message: 'You are authenticated',
+        userId: req.user?.id
+    });
 });
+
+export default app;
