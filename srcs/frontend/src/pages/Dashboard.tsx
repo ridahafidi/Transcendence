@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router';
 import { Button } from '@/components';
 import { useAuth } from '@/features/auth/context/useAuth';
 
-export default function Dashboard() {
+export function Dashboard() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const handleLogout = async () => {

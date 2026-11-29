@@ -2,13 +2,13 @@ import * as z from 'zod';
 import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Input } from '@/components';
-import { type RegisterInput, registerSchema } from '@/schemas';
+import { type RegisterInput, registerSchema } from '@repo/shared';
 import { useAuth } from '../context/useAuth';
 import { authApi, parseApiError } from '../api/auth.api';
 
 type FieldErrors = Partial<Record<keyof RegisterInput, string[]>>;
 
-function SignUpPage() {
+export function SignUpPage() {
     const { register } = useAuth();
     const navigate = useNavigate();
     const [errors, setErrors] = useState<FieldErrors>({});
@@ -56,25 +56,25 @@ function SignUpPage() {
                     name="email"
                     placeholder="Email"
                     autoComplete="email"
-                    errors={errors.email}/>
+                    errors={errors.email} />
                 <Input
                     type="text"
                     name="username"
                     placeholder="Username"
                     autoComplete="username"
-                    errors={errors.username}/>
+                    errors={errors.username} />
                 <Input
                     type="password"
                     name="password"
                     placeholder="Password"
                     autoComplete="new-password"
-                    errors={errors.password}/>
+                    errors={errors.password} />
                 <Input
                     type="password"
                     name="confirm"
                     placeholder="Confirm password"
                     autoComplete="new-password"
-                    errors={errors.confirm}/>
+                    errors={errors.confirm} />
                 {serverError && (
                     <p className="rounded-md border border-danger/40 bg-danger/10 p-2
                         text-sm text-danger">
@@ -113,4 +113,4 @@ function SignUpPage() {
         </>
     );
 }
-    export default SignUpPage;
+SignUpPage;

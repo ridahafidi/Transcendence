@@ -2,13 +2,13 @@ import * as z from 'zod';
 import { type FormEvent, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Button, Input } from '@/components';
-import { type LoginInput, loginSchema } from '@/schemas';
+import { type LoginInput, loginSchema } from '@repo/shared';
 import { useAuth } from '../context/useAuth';
 import { authApi, parseApiError } from '../api/auth.api';
 
 type FieldErrors = Partial<Record<keyof LoginInput, string[]>>;
 
-function SignInPage() {
+export function SignInPage() {
     const { login } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -60,9 +60,9 @@ function SignInPage() {
 
             <form noValidate className="my-4 flex flex-col gap-3" onSubmit={handleSubmit}>
                 <Input type="email" name="email" placeholder="Email" autoComplete="username"
-                errors={errors.email} />
+                    errors={errors.email} />
                 <Input type="password" name="password" placeholder="Password"
-                autoComplete="current-password" errors={errors.password} />
+                    autoComplete="current-password" errors={errors.password} />
 
                 {serverError && (
                     <p className="rounded-md border border-danger/40 bg-danger/10 p-2 text-sm
