@@ -54,11 +54,11 @@ export default function AppShell({ activePage, search, children }: {
   useEffect(() => watchProfile(setProfile), [])
 
   return (
-    <div className="min-h-dvh bg-background md:grid md:grid-cols-[clamp(8rem,15vw,13rem)_minmax(0,1fr)]">
+    <div className="min-h-dvh bg-background md:grid md:grid-cols-[clamp(8rem,15vw,13rem)_minmax(0,1fr)] print:block print:bg-white">
       <Sidebar activePage={activePage} profile={profile} />
 
       <div className="flex min-w-0 flex-col">
-        <header className="relative flex items-center justify-between gap-4 border-b border-foreground/20 px-4 py-3 sm:px-7">
+        <header className="print:hidden relative flex items-center justify-between gap-4 border-b border-foreground/20 px-4 py-3 sm:px-7">
           {search}
           <div className="ml-auto flex shrink-0 items-center gap-3">
             <NotificationButton />
@@ -68,7 +68,7 @@ export default function AppShell({ activePage, search, children }: {
           </div>
         </header>
         {children}
-        <footer className="p-4 text-center text-xs text-muted">© 2026 Nexa</footer>
+        <footer className="print:hidden p-4 text-center text-xs text-muted">© 2026 Nexa</footer>
       </div>
     </div>
   )

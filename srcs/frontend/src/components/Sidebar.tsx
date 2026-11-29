@@ -3,7 +3,7 @@ import { profileInitials } from '../features/settings/profile-preview'
 import type { ProfileSettings } from '../features/settings/profile-preview'
 
 const NAV_ITEMS = [
-  { label: 'Dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
+  { label: 'Dashboard', href: '/dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
   { label: 'Workspaces', href: '/workspaces', icon: 'M3 8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z M8 7V4h8v3 M3 12h18' },
   { label: 'Messages', href: '/messages', icon: 'M21 11a9 9 0 0 1-9 9H8l-5 2 1.5-5A9 9 0 1 1 21 11z' },
   { label: 'Friends', href: '/friends', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M22 21v-2a4 4 0 0 0-3-3.9 M17 3.1a4 4 0 0 1 0 7.8' },
@@ -24,7 +24,7 @@ export function SidebarIcon({ path }: { path: string }) {
 
 export default function Sidebar({ activePage, profile }: { activePage?: string; profile: ProfileSettings }) {
   return (
-    <aside className="flex flex-col gap-4 border-b border-foreground/20 bg-surface/60 p-3 md:border-r md:border-b-0">
+    <aside className="print:hidden flex flex-col gap-4 border-b border-foreground/20 bg-surface/60 p-3 md:border-r md:border-b-0">
       <a href="/" className="px-3 text-xl font-medium">// NEXA</a>
       <nav aria-label="Workspace navigation" className="flex flex-wrap gap-1 text-sm md:grid">
         {NAV_ITEMS.map(({ label, icon, href }) => href ? (
