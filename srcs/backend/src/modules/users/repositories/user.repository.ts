@@ -1,7 +1,5 @@
 import { pool } from '@/config/database';
 
-
-
 export interface UpdateUserProfileData {
     username?: string;
     display_name?: string | null;
