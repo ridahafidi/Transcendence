@@ -12,8 +12,6 @@ export async function getCurrentUser(userId: string): Promise<UserProfile | null
 }
 
 
-
-
 export async function updateCurrentUser(userId: string, data: UpdateUserProfileData): Promise<UserProfile | null> {
     const user = await findUserById(userId);
 

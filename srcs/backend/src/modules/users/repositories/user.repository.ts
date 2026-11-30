@@ -1,6 +1,5 @@
 import { pool } from '@/config/database';
 import type { PoolClient } from 'pg';
-
 export interface UpdateUserProfileData {
     username?: string;
     display_name?: string | null;
@@ -26,7 +25,7 @@ export interface UserCredentials {
     id: string;
     email: string;
     password_hash: string | null;
-    isActive: boolean;
+    is_active: boolean;
 }
 
 
@@ -38,7 +37,7 @@ export interface UpdateEmail {
 
 export async function findUserCredentialsById(id: string): Promise<UserCredentials | null> {
     const result = await pool.query<UserCredentials>(
-        `SELECT id, email, password_hash, isActive FROM users WHERE id = $1 LIMIT 1`,
+        `SELECT id, email, password_hash, is_active FROM users WHERE id = $1 LIMIT 1`,
         [id]
     );
 
@@ -97,17 +96,6 @@ export async function findUserById(id: string): Promise<UserProfile | null> {
     );
 
     return result.rows[0] ?? null;
-}
-
-export async function revokeAllUserRefreshTokens(client: PoolClient, userId: string): Promise<number> {
-    const result = await client.query(
-        `UPDATE refresh_tokens
-         SET revoked_at = NOW()
-         WHERE user_id = $1 AND revoked_at IS NULL`,
-        [userId]
-    );
-
-    return result.rowCount ?? 0;
 }
 
 
