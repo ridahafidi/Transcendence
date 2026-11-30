@@ -1,4 +1,5 @@
 import { pool } from '@/config/database';
+import type { PoolClient } from 'pg';
 
 export interface UpdateUserProfileData {
     username?: string;
@@ -21,6 +22,60 @@ export interface UserProfile {
     avatar_file_id: string | null;
 }
 
+export interface UserCredentials {
+    id: string;
+    email: string;
+    password_hash: string | null;
+    isActive: boolean;
+}
+
+
+
+export interface UpdateEmail {
+    id: string;
+    email: string;
+}
+
+export async function findUserCredentialsById(id: string): Promise<UserCredentials | null> {
+    const result = await pool.query<UserCredentials>(
+        `SELECT id, email, password_hash, isActive FROM users WHERE id = $1 LIMIT 1`,
+        [id]
+    );
+
+    if (result.rows.length === 0) {
+        return null;
+    }
+
+    return result.rows[0];
+
+}
+
+
+
+export async function updateUserEmail(id: string, newEmail: string): Promise<UpdateEmail | null> {
+    const result = await pool.query<UpdateEmail>(
+        `UPDATE users SET email = $1, updated_at = NOW() WHERE id = $2 RETURNING id, email`,
+        [newEmail, id]
+    );
+
+    if (result.rows.length === 0) {
+        return null;
+    }
+
+    return result.rows[0];
+}
+
+export async function updateUserPassword(id: string, client: PoolClient, newPasswordHash: string): Promise<boolean> {
+
+    const result = await client.query(
+        `UPDATE users SET password_hash = $1, updated_at =NOW() WHERE id = $2`,
+        [newPasswordHash, id]
+    );
+    if (result.rowCount === 1) {
+        return true;
+    }
+    return false;
+}
 
 export async function findUserById(id: string): Promise<UserProfile | null> {
     const result = await pool.query<UserProfile>(
@@ -43,6 +98,18 @@ export async function findUserById(id: string): Promise<UserProfile | null> {
 
     return result.rows[0] ?? null;
 }
+
+export async function revokeAllUserRefreshTokens(client: PoolClient, userId: string): Promise<number> {
+    const result = await client.query(
+        `UPDATE refresh_tokens
+         SET revoked_at = NOW()
+         WHERE user_id = $1 AND revoked_at IS NULL`,
+        [userId]
+    );
+
+    return result.rowCount ?? 0;
+}
+
 
 export async function updateUserProfile(id: string, data: UpdateUserProfileData): Promise<UserProfile | null> {
     const result = await pool.query<UserProfile>(
