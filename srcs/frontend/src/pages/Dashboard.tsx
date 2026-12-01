@@ -4,9 +4,7 @@ import { Badge } from '../components/Badge'
 import { Card } from '../components/Card'
 import { DashboardCharts } from '../features/dashboard/DashboardCharts'
 import DashboardExport from '../features/dashboard/DashboardExport'
-import {
-  activityInRange, createDashboardActivity, DASHBOARD_METRICS, dateBefore, MY_TASKS, RECENT_ACTIVITY,
-} from '../features/dashboard/dashboard-preview-data'
+import { activityInRange, createDashboardActivity, DASHBOARD_METRICS, dateBefore, MY_TASKS, RECENT_ACTIVITY,} from '../features/dashboard/dashboard-preview-data'
 
 const PERIODS = [3, 30, 90] as const
 const CONTROL = 'rounded-md border border-foreground/15 bg-foreground/5 px-3 py-1.5 text-sm scheme-dark'

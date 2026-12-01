@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import Button from '../../../components/Button'
-import Input from '../../../components/Input'
+import {Button, Input} from '@/components'
+
 
 import ContinueWith42 from '../components/ContinueWith42'
 
