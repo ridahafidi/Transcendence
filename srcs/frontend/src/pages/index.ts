@@ -1,4 +1,15 @@
-export * from "./Dashboard"
-export * from "./LandingPage"
-export * from "./FeaturesPage"
-export * from "./DeveloperPage"
+export { default as AdminPage } from './AdminPage';
+export { default as AnalyticsPage } from './AnalyticsPage';
+export { default as Dashboard } from './Dashboard';
+export { default as DesignSystemPage } from './DesignSystemPage';
+export { default as DeveloperPage } from './DeveloperPage';
+export { default as ErrorPage } from './ErrorPage';
+export { FeaturesPage } from './FeaturesPage';
+export { default as FriendsPage } from './FriendsPage';
+export { LandingPage, MainContent } from './LandingPage';
+export { default as MessagesPage } from './MessagesPage';
+export { default as PrivacyPolicy } from './PrivacyPolicy';
+export { default as ProfilePage } from './ProfilePage';
+export { default as SettingsPage } from './SettingsPage';
+export { default as TermsOfService } from './TermsOfService';
+export { default as WorkspacesPage } from './WorkspacesPage';
