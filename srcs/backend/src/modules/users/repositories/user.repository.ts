@@ -1,10 +1,10 @@
 import { pool } from '@/config/database';
 import type { PoolClient } from 'pg';
+
 export interface UpdateUserProfileData {
     username?: string;
     display_name?: string | null;
     bio?: string | null;
-    badge_color?: string;
 }
 
 
@@ -57,11 +57,7 @@ export async function updateUserEmail(id: string, newEmail: string): Promise<Upd
         [newEmail, id]
     );
 
-    if (result.rows.length === 0) {
-        return null;
-    }
-
-    return result.rows[0];
+    return result.rows[0] ?? null;
 }
 
 export async function updateUserPassword(id: string, client: PoolClient, newPasswordHash: string): Promise<boolean> {
@@ -102,23 +98,22 @@ export async function findUserById(id: string): Promise<UserProfile | null> {
 export async function updateUserProfile(id: string, data: UpdateUserProfileData): Promise<UserProfile | null> {
     const result = await pool.query<UserProfile>(
         `UPDATE users
-            SET
-                username = CASE WHEN $1 THEN $2 ELSE username END,
-                display_name = CASE WHEN $3 THEN $4 ELSE display_name END,
-                bio = CASE WHEN $5 THEN $6 ELSE bio END,
-                badge_color = CASE WHEN $7 THEN $8 ELSE badge_color END
-            WHERE id = $9
-            RETURNING
-                id,
-                username,
-                email,
-                display_name,
-                global_role,
-                created_at,
-                is_active,
-                badge_color,
-                bio,
-                avatar_file_id`,
+        SET
+            username = CASE WHEN $1 THEN $2 ELSE username END,
+            display_name = CASE WHEN $3 THEN $4 ELSE display_name END,
+            bio = CASE WHEN $5 THEN $6 ELSE bio END
+        WHERE id = $7
+        RETURNING
+            id,
+            username,
+            email,
+            display_name,
+            global_role,
+            created_at,
+            is_active,
+            badge_color,
+            bio,
+            avatar_file_id;`,
         [
     data.username !== undefined,
     data.username,
@@ -126,8 +121,6 @@ export async function updateUserProfile(id: string, data: UpdateUserProfileData)
     data.display_name,
     data.bio !== undefined,
     data.bio,
-    data.badge_color !== undefined,
-    data.badge_color,
     id
 ]
     );

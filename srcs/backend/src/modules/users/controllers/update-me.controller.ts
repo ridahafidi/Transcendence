@@ -17,8 +17,7 @@ export async function updateMe(req: Request, res: Response): Promise<void> {
         const data: UpdateUserProfileData = {
             ...(input.username !== undefined && { username: input.username }),
             ...(input.displayName !== undefined && { display_name: input.displayName }),
-            ...(input.bio !== undefined && { bio: input.bio }),
-            ...(input.badgeColor !== undefined && { badge_color: input.badgeColor })
+            ...(input.bio !== undefined && { bio: input.bio })
         };  
 
         const updatedUser = await updateCurrentUser(userId, data);
