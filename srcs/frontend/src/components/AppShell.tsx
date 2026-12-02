@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
 import Sidebar, { SidebarIcon } from './Sidebar'
 import { Avatar } from './Avatar'
 import { Dropdown } from './Dropdown'
 import { profileInitials, readProfile, watchProfile } from '../features/settings/profile-preview'
+import { useAuth } from '@/features/auth/context/useAuth'
 
 function NotificationButton() {
   const [isOpen, setIsOpen] = useState(false)
@@ -52,20 +54,45 @@ export default function AppShell({ activePage, search, children }: {
   children: ReactNode
 }) {
   const [profile, setProfile] = useState(readProfile)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
   useEffect(() => watchProfile(setProfile), [])
+
+  async function handleLogout() {
+    if (isLoggingOut) return
+    setIsLoggingOut(true)
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } finally {
+      setIsLoggingOut(false)
+    }
+  }
+
+  const displayName = user?.displayName || user?.username || profile.displayName
+  const roleLabel = user?.globalRole ?? 'Member'
 
   return (
     <div className="min-h-dvh bg-background md:grid md:grid-cols-[clamp(8rem,15vw,13rem)_minmax(0,1fr)] print:block print:bg-white">
-      <Sidebar activePage={activePage} profile={profile} />
+      <Sidebar
+        activePage={activePage}
+        profile={profile}
+        displayName={displayName}
+        roleLabel={roleLabel}
+        onLogout={handleLogout}
+        isLoggingOut={isLoggingOut}
+      />
 
       <div className="flex min-w-0 flex-col">
         <header className="print:hidden relative flex items-center justify-between gap-4 border-b border-foreground/20 px-4 py-3 sm:px-7">
           {search}
           <div className="ml-auto flex shrink-0 items-center gap-3">
             <NotificationButton />
-            <a href="/profile" className="grid size-8 shrink-0 place-items-center rounded-full bg-danger text-xs text-background hover:brightness-110" aria-label="My profile">
-              <Avatar initials={profileInitials(profile.displayName)} src={profile.avatar} />
-            </a>
+            <Link to="/profile" className="grid size-8 shrink-0 place-items-center rounded-full bg-danger text-xs text-background hover:brightness-110" aria-label="My profile">
+              <Avatar initials={profileInitials(displayName)} src={profile.avatar} />
+            </Link>
           </div>
         </header>
         {children}

@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { Avatar } from './Avatar'
 import { profileInitials } from '../features/settings/profile-preview'
 import type { ProfileSettings } from '../features/settings/profile-preview'
@@ -22,16 +23,33 @@ export function SidebarIcon({ path }: { path: string }) {
   )
 }
 
-export default function Sidebar({ activePage, profile }: { activePage?: string; profile: ProfileSettings }) {
+export default function Sidebar({
+  activePage,
+  profile,
+  displayName,
+  roleLabel,
+  onLogout,
+  isLoggingOut = false,
+}: {
+  activePage?: string
+  profile: ProfileSettings
+  displayName?: string
+  roleLabel?: string
+  onLogout?: () => void
+  isLoggingOut?: boolean
+}) {
+  const userName = displayName ?? profile.displayName
+  const userRole = roleLabel ?? 'Member'
+
   return (
     <aside className="print:hidden flex flex-col gap-4 border-b border-foreground/20 bg-surface/60 p-3 md:border-r md:border-b-0">
-      <a href="/" className="px-3 text-xl font-medium">// NEXA</a>
+      <Link to="/" className="px-3 text-xl font-medium">// NEXA</Link>
       <nav aria-label="Workspace navigation" className="flex flex-wrap gap-1 text-sm md:grid">
         {NAV_ITEMS.map(({ label, icon, href }) => href ? (
-          <a key={label} href={href} aria-current={activePage === href ? 'page' : undefined} className="flex items-center gap-2 rounded-md px-3 py-2 text-muted hover:text-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary">
+          <Link key={label} to={href} aria-current={activePage === href ? 'page' : undefined} className="flex items-center gap-2 rounded-md px-3 py-2 text-muted hover:text-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary">
             <SidebarIcon path={icon} />
             {label}
-          </a>
+          </Link>
         ) : (
           <span key={label} className="flex items-center gap-2 px-3 py-2 text-muted">
             <SidebarIcon path={icon} />
@@ -39,9 +57,25 @@ export default function Sidebar({ activePage, profile }: { activePage?: string; 
           </span>
         ))}
       </nav>
-      <div className="mt-auto hidden items-center gap-2 px-2 py-2 md:flex">
-        <Avatar initials={profileInitials(profile.displayName)} src={profile.avatar} />
-        <div className="text-sm leading-tight">{profile.displayName}<p className="text-xs text-muted">Admin</p></div>
+      <div className="mt-auto hidden flex-col gap-2 px-2 py-2 md:flex">
+        <div className="flex items-center gap-2">
+          <Avatar initials={profileInitials(userName)} src={profile.avatar} />
+          <div className="min-w-0 text-sm leading-tight">
+            <p className="truncate">{userName}</p>
+            <p className="text-xs text-muted">{userRole}</p>
+          </div>
+        </div>
+        {onLogout && (
+          <button
+            type="button"
+            onClick={onLogout}
+            disabled={isLoggingOut}
+            className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <SidebarIcon path="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9" />
+            {isLoggingOut ? 'Logging out…' : 'Log out'}
+          </button>
+        )}
       </div>
     </aside>
   )
