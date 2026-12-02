@@ -53,7 +53,7 @@ export function SignInPage() {
 
     return (
         <>
-            <h1 className="leading-6 text-3xl font-extrabold">
+            <h1 className="mt-5 leading-6 text-3xl font-extrabold">
                 Welcome <span className="text-primary">back</span>
             </h1>
             <p className="leading-6 text-page">Sign in to your account</p>
@@ -75,13 +75,13 @@ export function SignInPage() {
                     {isSubmitting ? 'Signing in...' : 'Sign in'}
                 </Button>
 
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <label className="flex gap-2 cursor-pointer items-center whitespace-nowrap">
                         <input type="checkbox" name="rememberMe" className="h-4 w-4
                         accent-primary" />
                         keep me signed in
                     </label>
-                    <a href="#" className="text-primary hover:underline">Forgot your password?</a>
+                    <a href="#" className="whitespace-nowrap text-primary hover:underline">Forgot your password?</a>
                 </div>
             </form>
 
