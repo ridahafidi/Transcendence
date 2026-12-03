@@ -1,113 +1,100 @@
-import Button from "../components/Button"
+import { useState } from 'react'
+import AppShell from '../components/AppShell'
+import { Badge } from '../components/Badge'
+import { Card } from '../components/Card'
+import { DashboardCharts } from '../features/dashboard/DashboardCharts'
+import DashboardExport from '../features/dashboard/DashboardExport'
+import { activityInRange, createDashboardActivity, DASHBOARD_METRICS, dateBefore, MY_TASKS, RECENT_ACTIVITY,} from '../features/dashboard/dashboard-preview-data'
 
-const features = [
-    { title: 'Workspaces and tasks', description: 'Kanban boards for every team' },
-    { title: 'Real-time chat', description: 'Direct messages and channels' },
-    { title: 'Files', description: 'Secure uploads with preview' },
-    { title: 'Analytics and API', description: 'Insights and a public REST API' },
-]
+const PERIODS = [3, 30, 90] as const
+const CONTROL = 'rounded-md border border-foreground/15 bg-foreground/5 px-3 py-1.5 text-sm scheme-dark'
 
+export default function Dashboard() {
+  const [data] = useState(createDashboardActivity)
+  const [period, setPeriod] = useState<number | 'custom'>(3)
+  const today = data[data.length - 1].date
+  const earliest = data[0].date
+  const [customFrom, setCustomFrom] = useState(dateBefore(today, 2))
+  const [customTo, setCustomTo] = useState(today)
+  const range = period === 'custom'
+    ? { from: customFrom || earliest, to: customTo || today }
+    : { from: dateBefore(today, period - 1), to: today }
+  const selected = activityInRange(data, range)
+  const bucketSize = Math.max(1, Math.ceil(selected.length / 7))
+  const points = Array.from({ length: Math.ceil(selected.length / bucketSize) }, (_, index) => {
+    const bucket = selected.slice(index * bucketSize, (index + 1) * bucketSize)
+    return {
+      label: bucket[0].date,
+      activity: bucket.reduce((sum, day) => sum + day.activity, 0),
+      completed: bucket.reduce((sum, day) => sum + day.completed, 0),
+    }
+  })
 
-const previewBars = [44, 73, 56, 100, 69, 37, 86]
+  return (
+    <AppShell activePage="/dashboard" search={
+      <form action="/friends" className="w-full max-w-sm">
+        <input type="search" name="q" required aria-label="Find a user" placeholder="Search people…" className={`w-full ${CONTROL} placeholder:text-muted`} />
+      </form>
+    }>
+      <main className="flex flex-1 flex-col gap-3 px-4 py-4 sm:px-7 print:block print:p-0">
+        <header className="flex flex-wrap items-center justify-between gap-2 print:block">
+          <div className="print:hidden">
+            <h1 className="text-2xl leading-tight font-semibold uppercase">Dashboard</h1>
+            <p className="text-sm text-muted">Company health at a glance · Sample data</p>
+          </div>
+          <DashboardExport days={data} currentRange={range} />
+        </header>
 
-function DashboardPreview({ className }) {
-    return (
-        <figure className={`${className} text-page`}>
-            <figcaption className="text-xs font-semibold uppercase tracking-wider text-page">
-                Dashboard preview
-            </figcaption>
-
-            <div className="flex items-center justify-between gap-2">
-                <div className="grid grid-cols-7 gap-1 h-30 items-end flex-1">
-                    {previewBars.map((height, index) => (
-                        <span
-                            key={index}
-                            style={{ height: `${height}%` }}
-                            className="w-full bg-primary transition-all hover:bg-primary/80"
-                        />
-                    ))}
-                </div>
-
-                <dl className="flex flex-col gap-2">
-                    <div className="bg-foreground/5 border border-foreground/6 rounded-sm pl-3 pr-20 py-3">
-                        <dt className="text-sm font-light">Active</dt>
-                        <dd className="text-md font-bold text-foreground">128</dd>
-                    </div>
-                    <div className="bg-foreground/5 border border-foreground/6 rounded-sm pl-3 pr-20 py-3">
-                        <dt className="text-sm font-light">Done</dt>
-                        <dd className="text-md font-bold text-foreground">342</dd>
-                    </div>
-                </dl>
+        <div className="flex flex-wrap justify-center gap-2 print:hidden" role="group" aria-label="Dashboard date range">
+          {PERIODS.map((days) => (
+            <button type="button" key={days} aria-pressed={period === days} onClick={() => setPeriod(days)} className={`${CONTROL} cursor-pointer aria-pressed:bg-primary aria-pressed:text-background`}>{days} days</button>
+          ))}
+          <button type="button" aria-pressed={period === 'custom'} onClick={() => setPeriod('custom')} className={`${CONTROL} cursor-pointer aria-pressed:bg-primary aria-pressed:text-background`}>Custom</button>
+          {period === 'custom' && (
+            <div className="flex flex-wrap gap-2">
+              <input type="date" aria-label="Dashboard start date" min={earliest} max={customTo || today} value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} className={CONTROL} />
+              <input type="date" aria-label="Dashboard end date" min={customFrom || earliest} max={today} value={customTo} onChange={(event) => setCustomTo(event.target.value)} className={CONTROL} />
             </div>
-        </figure>
-    )
+          )}
+        </div>
+
+        <div className="grid flex-1 content-start gap-3 print:hidden">
+          <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {DASHBOARD_METRICS.map(({ label, value, detail }) => (
+              <div key={label} className="min-w-0 rounded-lg border border-foreground/10 bg-surface px-3 py-2">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="text-xl leading-tight">{value}</dd>
+                <dd className={label === 'Overdue' ? 'text-xs text-danger' : 'text-xs text-muted'}>{detail}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {points.length > 0
+            ? <DashboardCharts points={points} active={128} completed={342} />
+            : <Card role="status">No activity in this date range.</Card>}
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <Card className="!p-3">
+              <h2 className="mb-2 font-medium">Recent activity</h2>
+              <ul className="list-disc space-y-1 pl-4 text-sm marker:text-primary">
+                {RECENT_ACTIVITY.map((event) => <li key={event}>{event}</li>)}
+              </ul>
+            </Card>
+            <Card className="!p-3">
+              <h2 className="mb-2 font-medium">My tasks</h2>
+              <ul className="grid gap-1 text-sm" role="list">
+                {MY_TASKS.map(({ name, status, due }) => (
+                  <li key={name} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="mr-auto">{name}</span>
+                    <Badge tone={status === 'Done' ? 'success' : status === 'In progress' ? 'accent' : 'neutral'}>{status}</Badge>
+                    <span className="text-xs text-muted">Due {due}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </div>
+        </div>
+      </main>
+    </AppShell>
+  )
 }
-
-function NavigationBar() {
-    return (
-        <>
-            <a className="text-2xl font-bold whitespace-nowrap" href="/">&#47;&#47; NEXA</a>
-            <nav className="max-w-xl flex-1 flex gap-3">
-                <Button className="flex-1">Features</Button>
-                <Button className="flex-1">Developer</Button>
-                <Button className="flex-1" variant="secondary">Log in</Button>
-                <Button className="flex-1" variant="primary">Get Started</Button>
-            </nav>
-        </>
-    );
-}
-
-
-function Dashboard() {
-    return (
-        <div className="h-screen flex flex-col">
-            <header className="h-fit flex items-center justify-between border-b-2 border-foreground/20 bg-surface/50 px-8 py-4">
-                <NavigationBar />
-            </header>
-
-            <main className="flex-1 flex flex-col justify-between p-6">
-                <div className="flex-1 flex flex-row items-center gap-20">
-                    <section className="flex-1 flex flex-col justify-center gap-4">
-                        <h1 className="text-4xl font-bold tracking-tight">
-                            Simplified Systems,<br />
-                            <span className="text-primary">Superior Results.</span>
-                        </h1>
-                        <p className="text-page">
-                            Tasks, chat, files and analytics for small businesses, in one
-                            real-time workspace your whole team can use at the same time.
-                        </p>
-                        <div className="max-w-sm flex gap-2 items-center">
-                            <Button className="flex-1">Continue with 42</Button>
-                            <Button className="flex-1" variant="primary">Get Started</Button>
-                        </div>
-                    </section>
-
-                    <DashboardPreview className="flex-1 p-6 bg-surface rounded-xl border border-foreground/20" />
-                </div>
-
-
-                <section className="">
-                    <ul className="grid grid-cols-4 gap-2 p-1">
-                        {features.map(({ title, description }) => (
-                            <li className="before:block before:size-4 before:border-primary before:bg-primary/20 \
-                            before:border before:rounded-full before:content[''] border border-foreground/20 bg-surface px-5 py-10 rounded-xl" key={title}>
-                                <h2 className="text-md font-medium ml-3 mt-2">{title}</h2>
-                                <p className="text-page text-sm font-thin ml-3">{description}</p>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-            </main >
-
-            <footer className="flex flex-row justify-between h-fit bg-surface/50 py-6 px-20">
-                <small>© 2026 Nexa</small>
-                <nav className="flex gap-2" aria-label="Legal">
-                    <a href="/privacy">Privacy Policy</a>
-                    <a href="/terms">Terms of Service</a>
-                </nav>
-            </footer>
-        </div >
-    )
-}
-
-export default Dashboard

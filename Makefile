@@ -1,16 +1,17 @@
-NAME=spaceio
+all: up
 
-all: $(NAME)
-
-$(NAME):
+up:
 	docker compose up -d --build
 
-clean:
+down:
 	docker compose down
+
+clean:
+	docker compose down -v
 
 fclean: clean
 	docker system prune -a --volumes
 
 re: fclean all
 
-.PHONY: re fclean clean all
+.PHONY: up re fclean clean all
