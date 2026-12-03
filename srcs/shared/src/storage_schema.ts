@@ -6,14 +6,14 @@ const bufferSchema = z.custom<Buffer>(
 );
 
 export const extensionSchema = z.enum(['png', 'jpg', 'jpeg'], {
-    errorMap: (issue) => {
-        if (issue.code === 'invalid_type') {
-            return { message: 'Extension must be a string.' };
+    error: (issue) => {
+        if (issue.input === undefined) {
+            return 'Extension is required.';
         }
-        return { message: 'Only PNG, JPG, and JPEG extensions are allowed.' };
+
+        return 'Only PNG, JPG, and JPEG extensions are allowed.';
     },
 });
-
 
 const fileNameSchema = z.string({
     error: (issue) =>

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {fileReadSchema, fileUploadSchema, extensionSchema} from '@repo/shared';
 
-const STORAGE_PATH= process.env.LOCAL_STORAGE_PATH;
+const STORAGE_PATH: string = process.env.LOCAL_STORAGE_PATH ?? '';
 
 if (!STORAGE_PATH) {
     throw new Error('LOCAL_STORAGE_PATH is not defined.');

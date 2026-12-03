@@ -10,6 +10,13 @@ import {
     emailUpdateSchema,
     passwordUpdateSchema
 } from '@repo/shared';
+import {
+    uploadAvatar,
+    getAvatar,
+    deleteAvatar
+} from '@/modules/files/controllers/file.controller';
+import { uploadAvatarMiddleware } from '@/modules/users/middlewares/upload-avatar.middleware';
+
 const userRouter = Router();
 
 userRouter.use(authenticate); // all routes below this line require authentication
@@ -24,5 +31,9 @@ userRouter.patch(
     validateRequest(passwordUpdateSchema),
     updatePassword
 );
+
+userRouter.post('/me/avatar', uploadAvatarMiddleware, uploadAvatar);
+userRouter.get('/me/avatar', getAvatar);
+userRouter.delete('/me/avatar', deleteAvatar);
 
 export default userRouter;
