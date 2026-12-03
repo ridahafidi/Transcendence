@@ -7,3 +7,4 @@ export * from "./password.schema";
 export * from "./profile-update.schema";
 export * from './email-update.schema';
 export * from './password-update.schema';
+export * from './storage_schema';
