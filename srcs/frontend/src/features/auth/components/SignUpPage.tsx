@@ -2,11 +2,19 @@ import * as z from 'zod';
 import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Input } from '@/components';
-import { type RegisterInput, registerSchema } from '@repo/shared';
+import { registerSchema } from '@repo/shared';
 import { useAuth } from '../context/useAuth';
 import { authApi, parseApiError } from '../api/auth.api';
 
-type FieldErrors = Partial<Record<keyof RegisterInput, string[]>>;
+const signUpFormSchema = registerSchema.extend({
+    confirm: z.string().min(1, 'Please confirm your password.'),
+    })
+    .refine((data) => data.password === data.confirm, {
+        path: ['confirm'],
+        message: 'Passwords do not match.',
+});
+type SignUpFormInput = z.infer<typeof signUpFormSchema>;
+type FieldErrors = Partial<Record<keyof SignUpFormInput, string[]>>;
 
 export function SignUpPage() {
     const { register } = useAuth();
@@ -18,14 +26,14 @@ export function SignUpPage() {
         e.preventDefault();
         setServerError(null);
         const formData = new FormData(e.currentTarget);
-        const result = registerSchema.safeParse(Object.fromEntries(formData));
+        const result = signUpFormSchema.safeParse(Object.fromEntries(formData));
         if (!result.success) {
             setErrors(z.flattenError(result.error).fieldErrors);
             return;
         }
         // Optional: require Terms checkbox before submitting
         if (formData.get('terms') !== 'on') {
-            setServerError('You must agree to the Terms of Service and PrivacyPolicy.');
+            setServerError('You must agree to the Terms of Service and Privacy Policy.');
             return;
         }
         setErrors({});
@@ -113,4 +121,3 @@ export function SignUpPage() {
         </>
     );
 }
-SignUpPage;
