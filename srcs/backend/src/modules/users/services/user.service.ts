@@ -1,0 +1,47 @@
+import { findUserById, updateUserProfile } from '@/modules/users/repositories/user.repository';
+import type { UpdateUserProfileData, UserProfile } from '@/modules/users/repositories/user.repository';
+
+export async function getCurrentUser(userId: string): Promise<UserProfile | null> {
+    const user = await findUserById(userId);
+
+    if (!user || !user.is_active) {
+        return null;
+    }
+
+    return user;
+}
+
+
+
+
+export async function updateCurrentUser(userId: string, data: UpdateUserProfileData): Promise<UserProfile | null> {
+    const user = await findUserById(userId);
+
+    if (!user || !user.is_active) {
+        return null;
+    }
+
+    if (Object.keys(data).length === 0) {
+        throw new Error('At least one profile field must be provided.');
+    }
+
+    const normalizedData: UpdateUserProfileData = { ...data };
+
+    if (normalizedData.bio !== undefined) {
+        normalizedData.bio =
+            normalizedData.bio === null || normalizedData.bio.trim() === ''
+                ? null
+                : normalizedData.bio.trim();
+    }
+
+    if (normalizedData.display_name !== undefined) {
+        normalizedData.display_name =
+            normalizedData.display_name === null || normalizedData.display_name.trim() === ''
+                ? null
+                : normalizedData.display_name.trim();
+    }
+
+    const updatedUser = await updateUserProfile(userId, normalizedData);
+
+    return updatedUser;
+}
