@@ -1,15 +1,21 @@
 import { sessionMiddleware } from '@/config/session';
 import authRoutes from '@/modules/auth/routes/auth.routes';
 import cookieParser from 'cookie-parser';
-import express, { type Express, type Request, type Response } from 'express';
+import express, { type Express, type Request, type Response } from "express";
 import { pool } from '@/config/database';
 import { authenticate } from '@/modules/auth/middlewares/authenticate';
+import workspaceRoutes from '@/modules/workspace/workspace.routes';
+import { NotFoundError } from '@/errors/http-errors';
+import { errorHandler } from '@/errors/error-handler';
 
 const app: Express = express();
 app.use(sessionMiddleware);
 app.use(express.json());
 app.use(cookieParser());
 app.use('/api/v1/auth', authRoutes);
+
+
+app.use('/api/v1/workspaces', workspaceRoutes);
 
 app.get('/health', (_req: Request, res: Response) => {
     res.status(200).json({
@@ -35,11 +41,17 @@ app.get('/health/db', async (_req: Request, res: Response) => {
     }
 });
 
-app.get('/api/v1/test/protected', authenticate, (req, res) => {
+app.get('/api/v1/test/protected', authenticate, (_req: Request, res: Response) => {
     res.json({
         message: 'You are authenticated',
-        userId: req.user?.id
+        userId: _req.user?.id
     });
 });
+
+app.use((_req, _res, next) => {
+  next(new NotFoundError("Route not found", "ROUTE_NOT_FOUND"));
+});
+
+app.use(errorHandler);
 
 export default app;
