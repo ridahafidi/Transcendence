@@ -1,0 +1,149 @@
+import {pool} from '@/config/database';
+
+
+export interface Friendship{
+    id: string;
+    requester_id: string;
+    adresse_id: string;
+    status: 'PENDING' | 'ACCEPTED';
+    created_at: Date;
+    updated_at: Date;
+}
+
+export interface CreateFriendshipData {
+    requesterId: string;
+    adresseId: string;
+}
+
+export interface FriendshipUser {
+    id: string;
+    username: string;
+    display_name: string | null;
+    avatar_file_id: string | null;
+}
+
+export interface FriendshipRequest extends FriendshipUser {
+    friendship_id: string;
+}
+
+export async function findFriendshipBetweenUsers(userId: string, otherUserId: string): Promise<Friendship | null> {
+    const result = await pool.query<Friendship>(
+        `
+        SELECT *
+        FROM friendships
+        WHERE (requester_id = $1 AND adresse_id = $2)
+           OR (requester_id = $2 AND adresse_id = $1)
+        LIMIT 1
+        `,
+        [userId, otherUserId]
+    );
+
+    return result.rows[0] || null;
+}
+
+export async function createFriendshipRequest(data: CreateFriendshipData): Promise<Friendship | null> {
+
+
+    const result = await pool.query<Friendship>(
+        `INSERT INTO friendships(
+                requester_id,
+                adresse_id,
+                status
+        )
+        VALUES ($1, $2, $3)
+        RETURNING
+        id,
+        requester_id,
+        adresse_id,
+        status,
+        created_at,
+        updated_at`,
+        [
+            data.requesterId,
+            data.adresseId,
+            'PENDING'
+        ]
+    );
+    return result.rows[0] || null;
+}
+
+
+
+export async function findFriendshipById(friendshipId: string): Promise<Friendship | null> {
+    const result = await pool.query<Friendship>(
+        `SELECT *
+        FROM friendships
+        WHERE id = $1`,
+        [friendshipId]
+    );
+    return result.rows[0] || null;
+}
+
+export async function updateFriendshipStatus(friendshipId: string, status: 'PENDING' | 'ACCEPTED'): Promise<Friendship | null> {
+    const result = await pool.query<Friendship>(
+        `UPDATE friendships
+        SET status = $1,
+        updated_at = NOW()
+        WHERE id = $2
+        RETURNING
+        id,
+        requester_id,
+        adresse_id,
+        status,
+        created_at,
+        updated_at`,[status, friendshipId]
+    );
+    return result.rows[0] || null;
+}
+
+
+export async function deleteFriendship(friendshipId: string): Promise<boolean> {
+    const result = await pool.query(
+        `DELETE FROM friendships
+        WHERE id = $1`,
+        [friendshipId]
+    );
+    if (result.rowCount === 0) {
+        return false; // Friendship not found, return false
+    }
+    return true; // Friendship deleted successfully, return true
+}
+
+export async function findUserFriends(userId: string): Promise<FriendshipUser[]> {
+    const result = await pool.query<FriendshipUser>(
+        `SELECT u.id, u.username, u.display_name, u.avatar_file_id
+        FROM friendships f
+        JOIN users u ON (f.requester_id = u.id OR f.adresse_id = u.id)
+        WHERE (f.requester_id = $1 OR f.adresse_id = $1) AND f.status = 'ACCEPTED' AND u.id != $1`,
+        [userId]
+    );
+    return result.rows;
+}
+
+export async function findIncomingFriendRequests(userId: string): Promise<FriendshipRequest[]> {
+
+    const result = await pool.query<FriendshipRequest>(
+        `SELECT u.id, u.username, u.display_name, u.avatar_file_id, f.id as friendship_id
+        FROM friendships f
+        JOIN users u ON f.requester_id = u.id
+        WHERE f.adresse_id = $1 AND f.status = 'PENDING'
+        ORDER BY f.created_at DESC`,
+        [userId]
+    );
+    return result.rows;
+
+}
+
+export async function findOutgoingFriendRequests(userId: string): Promise<FriendshipRequest[]> {
+
+    const result = await pool.query<FriendshipRequest>(
+        `SELECT u.id, u.username, u.display_name, u.avatar_file_id, f.id as friendship_id
+        FROM friendships f
+        JOIN users u ON f.adresse_id = u.id
+        WHERE f.requester_id = $1 AND f.status = 'PENDING'
+        ORDER BY f.created_at DESC`,
+        [userId]
+    );
+    return result.rows;
+
+}
