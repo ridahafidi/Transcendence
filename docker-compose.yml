@@ -41,5 +41,13 @@ services:
       timeout: 5s
       retries: 5
 
+  chatbot:
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+    volumes:
+      - ./srcs/chatbot:/app
+      - /app/.venv
+      - /root/.cache/uv
+    command: tail -f /dev/null
+
 volumes:
   db_data:
