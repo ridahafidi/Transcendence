@@ -3,6 +3,9 @@ import { requireAdmin } from '../middlewares/require-admin.middleware';
 import { authenticate } from '@/modules/auth/middlewares/authenticate';
 import { listUsersController } from '@/modules/admin/controllers/list-users.controller';
 import { getUserbyIdController } from '@/modules/admin/controllers/get-user.controller';
+import { createAdminUserController } from '@/modules/admin/controllers/create-user.controller';
+import { updateAdminUserController } from '@/modules/admin/controllers/update-user.controller';
+import { deactivateAdminUserController } from '@/modules/admin/controllers/deactivate-user.controller';
 
 const adminRouter = Router();
 
@@ -13,4 +16,7 @@ adminRouter.use(requireAdmin); // all routes below this line require admin privi
 // Example: adminRouter.get('/users', getAllUsersController);
 adminRouter.get('/users', listUsersController);
 adminRouter.get('/users/:id', getUserbyIdController);
+adminRouter.post('/users', createAdminUserController);
+adminRouter.patch('/users/:id', updateAdminUserController);
+adminRouter.delete('/users/:id', deactivateAdminUserController); 
 export default adminRouter;
