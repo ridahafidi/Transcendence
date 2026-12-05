@@ -48,13 +48,13 @@ export default function Sidebar({ activePage, profile }: { activePage?: string; 
 
   return (
     <aside className="print:hidden flex flex-col gap-4 border-b border-foreground/20 bg-surface/60 p-3 md:border-r md:border-b-0">
-      <a href="/" className="px-3 text-xl font-medium">// NEXA</a>
+      <Link to="/" className="px-3 text-xl font-medium">// NEXA</Link>
       <nav aria-label="Workspace navigation" className="flex flex-wrap gap-1 text-sm md:grid">
         {NAV_ITEMS.map(({ label, icon, href }) => href ? (
-          <a key={label} href={href} aria-current={activePage === href ? 'page' : undefined} className="flex items-center gap-2 rounded-md px-3 py-2 text-muted hover:text-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary">
+          <Link key={label} to={href} aria-current={activePage === href ? 'page' : undefined} className="flex items-center gap-2 rounded-md px-3 py-2 text-muted hover:text-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary">
             <SidebarIcon path={icon} />
             {label}
-          </a>
+          </Link>
         ) : (
           <span key={label} className="flex items-center gap-2 px-3 py-2 text-muted">
             <SidebarIcon path={icon} />

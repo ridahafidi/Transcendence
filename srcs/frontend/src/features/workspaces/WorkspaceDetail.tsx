@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router'
 import AddTaskDialog from './AddTaskDialog'
 import type { TaskPriority } from './AddTaskDialog'
+import type { WorkspaceItem } from './types/workspace.types'
 import { initialMembers, initialWorkspaceTabs, MEMBER_NAMES } from './workspace-preview-data'
 import { WorkspaceActivity } from './WorkspaceActivity'
 import { WorkspaceChat } from './WorkspaceChat'
@@ -20,21 +22,14 @@ type Task = {
   assignee: string
 }
 
-type Workspace = {
-  id: number
-  name: string
-  description: string
-  members: string[]
-}
-
 const PRIORITY_COLORS = {
   High: 'text-danger',
   Medium: 'text-primary',
   Low: 'text-emerald-400',
 }
 
-const SAMPLE_TASKS: Record<number, Omit<Task, 'id'>[]> = {
-  6: [
+const SAMPLE_TASKS: Record<string, Omit<Task, 'id'>[]> = {
+  'ws-001': [
     { title: 'Order supplies', description: 'Check the stock list and order the supplies needed for this week’s kitchen prep.', status: 'To do', priority: 'High', assignee: 'SM' },
     { title: 'Clean freezer', description: 'Empty and sanitize the freezer, then put labeled items back in their assigned sections.', status: 'To do', priority: 'Low', assignee: 'YK' },
     { title: 'Update menu prices', description: 'Review ingredient costs and update the prices on the menu.', status: 'To do', priority: 'Medium', assignee: 'AL' },
@@ -43,34 +38,23 @@ const SAMPLE_TASKS: Record<number, Omit<Task, 'id'>[]> = {
     { title: 'Train new cook', description: 'Walk the new cook through the prep stations, opening checklist, and safety procedures.', status: 'Done', priority: 'Medium', assignee: 'AL' },
     { title: 'Fix oven timer', description: 'Check the oven timer and test it after the repair.', status: 'Done', priority: 'Low', assignee: 'SM' },
   ],
-  5: [
+  'ws-002': [
     { title: 'Update the floor plan', description: 'Review seating capacity and update the floor plan for the next service.', status: 'To do', priority: 'Medium', assignee: 'AL' },
     { title: 'Prepare the shift schedule', description: 'Confirm availability and publish the next shift schedule.', status: 'In progress', priority: 'High', assignee: 'SM' },
     { title: 'Review customer feedback', description: 'Read recent feedback and summarize the issues the team should address.', status: 'Done', priority: 'Low', assignee: 'YK' },
   ],
-  4: [
-    { title: 'Plan next month’s campaign', description: 'Set campaign goals and outline topics for next month.', status: 'To do', priority: 'High', assignee: 'SM' },
-    { title: 'Draft the social posts', description: 'Write and prepare the posts for the upcoming campaign.', status: 'In progress', priority: 'Medium', assignee: 'YK' },
-  ],
-  3: [
-    { title: 'Review supplier invoices', description: 'Match supplier invoices against orders and flag any differences.', status: 'To do', priority: 'High', assignee: 'AL' },
-    { title: 'Prepare the monthly report', description: 'Summarize monthly spending, revenue, and outstanding payments.', status: 'In progress', priority: 'Medium', assignee: 'SM' },
-  ],
-  2: [
-    { title: 'Inspect kitchen equipment', description: 'Inspect the kitchen equipment and record any maintenance needs.', status: 'To do', priority: 'Medium', assignee: 'YK' },
-    { title: 'Replace the broken shelf', description: 'Replace the damaged shelf and check that it is secure.', status: 'Done', priority: 'Low', assignee: 'AL' },
-  ],
-  1: [
-    { title: 'Update the onboarding checklist', description: 'Review the onboarding steps and update the resources for new hires.', status: 'In progress', priority: 'Medium', assignee: 'SM' },
-    { title: 'Schedule interviews', description: 'Confirm availability with the hiring team and arrange interview times.', status: 'To do', priority: 'High', assignee: 'AL' },
-  ],
 }
 
-export default function WorkspaceDetail({ workspace, search }: { workspace: Workspace; search: string }) {
+export default function WorkspaceDetail({ workspace, search }: { workspace: WorkspaceItem; search: string }) {
   const [view, setView] = useState<typeof VIEWS[number]>('Tasks')
-  const [members, setMembers] = useState(() => initialMembers(workspace.members))
+  const [members, setMembers] = useState(() =>
+    initialMembers(workspace.members.map((member) => member.name)),
+  )
   const [currentMember] = useState(() => members.find(({ role }) => role === 'Owner')?.name)
-  const [tabs, setTabs] = useState(() => initialWorkspaceTabs(workspace.id === 6))
+  const [tabs, setTabs] = useState(() =>
+    initialWorkspaceTabs(workspace.id === 'ws-001' || workspace.name === 'Kitchen'),
+  )
+  const workspaceDescription = workspace.description ?? ''
 
   function addActivity(text: string, detail: string) {
     setTabs((current) => ({ ...current, activity: [{ day: 'Today', text, detail }, ...current.activity] }))
@@ -112,10 +96,10 @@ export default function WorkspaceDetail({ workspace, search }: { workspace: Work
     <main className="flex-1 space-y-5 px-4 py-5 sm:px-7">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <a href="/workspaces" className="text-sm text-muted hover:text-primary">← All workspaces</a>
+          <Link to="/workspaces" className="text-sm text-muted hover:text-primary">← All workspaces</Link>
           <h1 className="mt-2 text-2xl leading-tight font-semibold break-words uppercase">{workspace.name}</h1>
-          <p className="mt-1 text-sm text-muted">{members.length} {members.length === 1 ? 'member' : 'members'} · Sample data</p>
-          {workspace.description && <p className="mt-1 text-sm break-words text-muted">{workspace.description}</p>}
+          <p className="mt-1 text-sm text-muted">{members.length} {members.length === 1 ? 'member' : 'members'} · {workspace.taskCount} {workspace.taskCount === 1 ? 'task' : 'tasks'}</p>
+          {workspaceDescription && <p className="mt-1 text-sm break-words text-muted">{workspaceDescription}</p>}
         </div>
         {view === 'Tasks' && <AddTaskDialog onAdd={addTask} />}
         {view === 'Chat' && <button type="button" className="rounded-md bg-primary px-4 py-2 text-sm text-background" onClick={() => setView('Members')}>View members</button>}
@@ -161,7 +145,7 @@ export default function WorkspaceDetail({ workspace, search }: { workspace: Work
       )}
 
       {view === 'Chat' && (
-        <WorkspaceChat name={workspace.name} description={workspace.description} memberCount={members.length} messages={tabs.messages} onFiles={() => setView('Files')} onSend={(message) => {
+        <WorkspaceChat name={workspace.name} description={workspaceDescription} memberCount={members.length} messages={tabs.messages} onFiles={() => setView('Files')} onSend={(message) => {
           setTabs((current) => ({ ...current, messages: [...current.messages, message] }))
           addActivity('You sent a message', 'Chat')
         }} />
