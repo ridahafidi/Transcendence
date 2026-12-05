@@ -8,7 +8,7 @@ import userRoutes from '@/modules/users/routes/user.routes';
 import { handleError } from '@repo/shared/errors/error.middleware';
 import { notFound } from '@repo/shared/errors/not-found.middleware';
 import { AppError } from '@repo/shared/errors/app-error';
-
+import friendshipRoutes from '@/modules/friendships/routes/friendship.routes';
 
 const app: Express = express();
 app.use(sessionMiddleware);
@@ -16,7 +16,7 @@ app.use(express.json());
 app.use(cookieParser());
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1', userRoutes);
-
+app.use('/api/v1/friendships', friendshipRoutes);
 
 app.get('/health', (_req: Request, res: Response) => {
     res.status(200).json({
