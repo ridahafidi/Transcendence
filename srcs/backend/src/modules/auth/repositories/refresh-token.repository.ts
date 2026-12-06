@@ -187,3 +187,14 @@ export async function revokeFamilyOnReuse(client: PoolClient, familyId: string):
     );
     return result.rowCount ?? 0;
 }
+
+export async function revokeAllUserRefreshTokens(client: PoolClient, userId: string): Promise<number> {
+    const result = await client.query(
+        `UPDATE refresh_tokens
+         SET revoked_at = NOW()
+         WHERE user_id = $1 AND revoked_at IS NULL`,
+        [userId]
+    );
+
+    return result.rowCount ?? 0;
+}
