@@ -1,6 +1,4 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import { useAuth } from '../features/auth/context/useAuth'
+import { Link } from 'react-router'
 import { Avatar } from './Avatar'
 import { profileInitials } from '../features/settings/profile-preview'
 import type { ProfileSettings } from '../features/settings/profile-preview'
@@ -25,26 +23,23 @@ export function SidebarIcon({ path }: { path: string }) {
   )
 }
 
-export default function Sidebar({ activePage, profile }: { activePage?: string; profile: ProfileSettings }) {
-  const { logout } = useAuth()
-  const navigate = useNavigate()
-  const [isLoggingOut, setIsLoggingOut] = useState(false)
-  const [logoutError, setLogoutError] = useState('')
-
-  async function handleLogout() {
-    setLogoutError('')
-    setIsLoggingOut(true)
-
-    try {
-      await logout()
-    } catch {
-      setLogoutError('Could not log out. Try again.')
-      setIsLoggingOut(false)
-      return
-    }
-
-    void navigate('/login', { replace: true })
-  }
+export default function Sidebar({
+  activePage,
+  profile,
+  displayName,
+  roleLabel,
+  onLogout,
+  isLoggingOut = false,
+}: {
+  activePage?: string
+  profile: ProfileSettings
+  displayName?: string
+  roleLabel?: string
+  onLogout?: () => void
+  isLoggingOut?: boolean
+}) {
+  const userName = displayName ?? profile.displayName
+  const userRole = roleLabel ?? 'Member'
 
   return (
     <aside className="print:hidden flex flex-col gap-4 border-b border-foreground/20 bg-surface/60 p-3 md:border-r md:border-b-0">
@@ -62,28 +57,25 @@ export default function Sidebar({ activePage, profile }: { activePage?: string; 
           </span>
         ))}
       </nav>
-      <div className="mt-auto px-2 py-2">
+      <div className="mt-auto hidden flex-col gap-2 px-2 py-2 md:flex">
         <div className="flex items-center gap-2">
-          <a href="/profile" className="flex min-w-0 flex-1 items-center gap-2 rounded-md hover:text-primary">
-            <Avatar initials={profileInitials(profile.displayName)} src={profile.avatar} />
-            <span className="min-w-0 text-sm leading-tight">
-              <span className="block truncate">{profile.displayName}</span>
-              <span className="block text-xs text-muted">Admin</span>
-            </span>
-          </a>
-
+          <Avatar initials={profileInitials(userName)} src={profile.avatar} />
+          <div className="min-w-0 text-sm leading-tight">
+            <p className="truncate">{userName}</p>
+            <p className="text-xs text-muted">{userRole}</p>
+          </div>
+        </div>
+        {onLogout && (
           <button
             type="button"
-            aria-label="Log out"
-            title="Log out"
-            onClick={handleLogout}
+            onClick={onLogout}
             disabled={isLoggingOut}
-            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-red-700 text-white hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-50"
+            className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <SidebarIcon path="M11 5V3H3v18h8v-2M9 12h12m-4-4 4 4-4 4" />
+            <SidebarIcon path="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9" />
+            {isLoggingOut ? 'Logging out…' : 'Log out'}
           </button>
-        </div>
-        {logoutError && <p className="mt-2 text-xs text-danger" role="alert">{logoutError}</p>}
+        )}
       </div>
     </aside>
   )
