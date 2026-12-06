@@ -1,130 +1,84 @@
-import { Menu, X, UsersRound, MessageCircleText, Files, ChartNoAxesCombined, type LucideIcon } from 'lucide-react'
-import { Link, Outlet } from 'react-router'
-import { Button } from '@/components'
-import { useState } from 'react'
+import PublicLayout from '../components/PublicLayout'
+import { Outlet } from 'react-router'
 
-function NavigationBar() {
-  const [open, setOpen] = useState(false);
+const FEATURES = [
+  { title: 'Workspaces and tasks', description: 'Kanban boards for every team' },
+  { title: 'Real-time chat', description: 'Direct messages and channels' },
+  { title: 'Files', description: 'Secure uploads with preview' },
+  { title: 'Analytics and API', description: 'Insights and a public REST API' },
+]
 
+const PREVIEW_BARS = ['h-[44%]', 'h-[73%]', 'h-[56%]', 'h-full', 'h-[69%]', 'h-[37%]', 'h-[86%]']
+const PREVIEW_STATS = [
+  { label: 'Active', value: 128 },
+  { label: 'Done', value: 342 },
+]
+
+const ACTION = 'inline-flex min-h-10 items-center justify-center rounded-md border px-3.5 py-1.5 font-bold hover:brightness-110'
+const PRIMARY_ACTION = `${ACTION} border-transparent bg-primary text-background`
+
+function DashboardPreview() {
   return (
-    <>
-      <Link className="text-2xl font-bold whitespace-nowrap" to="/">&#47;&#47; NEXA</Link>
-      <Button className='md:hidden' onClick={() => setOpen(!open)}>
-        {open ? <X /> : <Menu />}
-      </Button>
-
-      <nav className={`${open ? 'flex' : 'hidden'} flex absolute top-full right-0 flex-col w-full gap-4 p-6 bg-surface \
-        md:bg-transparent md:static md:max-w-md md:flex md:flex-row md:gap-4 md:items-center md:p-0`}
-        onClick={() => setOpen(false)}>
-        <Link className="md:text-center md:p-2" to="/features">Features</Link>
-        <Link className="md:text-center md:p-2" to="/developer">Developer</Link>
-        <Link className="flex-1 md:text-center md:rounded-md md:p-2 md:border md:border-foreground/50" to="/signin">Log in</Link>
-        <Link className="flex-1 text-primary md:text-center md:rounded-md md:p-2 md:bg-primary md:text-surface" to="/signup">Get Started</Link>
-      </nav>
-    </>
-  );
-}
-
-const PREVIEWBARS: number[] = [44, 73, 56, 100, 69, 37, 86]
-
-function DashboardPreview({ className }: { className: string }) {
-  return (
-    <figure className={`${className} text-page bg-surface rounded-xl border border-foreground/20 p-10`}>
-      <figcaption className="text-sm font-semibold uppercase tracking-wider text-page mb-5">
-        Dashbooard preview
-      </figcaption>
-
-      <div className="h-full flex items-center justify-between gap-10">
-        <div className="flex-1 grid grid-cols-7 gap-1 h-30 items-end">
-          {PREVIEWBARS.map((height, index) => (
-            <span
-              key={index}
-              style={{ height: `${height}%` }}
-              className="w-full bg-primary transition-all hover:bg-primary/80 rounded-md"
-            />
+    <figure className="rounded-lg border border-foreground/15 bg-surface p-3 sm:p-5 lg:p-8 [@media(max-width:767px)_and_(max-height:760px)]:hidden [@media(max-height:600px)]:p-3 [@media(max-height:440px)]:hidden">
+      <figcaption className="mb-3 text-sm text-muted">Dashboard preview</figcaption>
+      <div className="grid grid-cols-[2fr_1fr] items-end gap-3 sm:gap-6">
+        <div className="grid h-[clamp(5rem,20dvh,10rem)] grid-cols-7 grid-rows-1 items-end gap-1 sm:gap-2" aria-hidden="true">
+          {PREVIEW_BARS.map((height) => (
+            <span key={height} className={`rounded-t-sm bg-primary ${height}`} />
           ))}
         </div>
-
-        <dl className="w-35 flex flex-col gap-2">
-          <div className="bg-foreground/5 border border-foreground/6 rounded-sm pl-3 pr-20 py-3">
-            <dt className="text-sm font-light">Active</dt>
-            <dd className="text-md font-bold text-foreground">128</dd>
-          </div>
-          <div className="bg-foreground/5 border border-foreground/6 rounded-sm pl-3 pr-20 py-3">
-            <dt className="text-sm font-light">Done</dt>
-            <dd className="text-md font-bold text-foreground">342</dd>
-          </div>
+        <dl className="grid gap-2.5">
+          {PREVIEW_STATS.map(({ label, value }) => (
+            <div key={label} className="rounded-md bg-foreground/5 px-3 py-[clamp(0.25rem,1.4dvh,0.625rem)]">
+              <dt className="text-xs text-muted">{label}</dt>
+              <dd className="text-lg leading-tight">{value}</dd>
+            </div>
+          ))}
         </dl>
       </div>
     </figure>
   )
 }
 
-const FEATURES: { title: string, description: string, icon: LucideIcon }[] = [
-  { title: 'Workspaces and tasks', description: 'Kanban boards for every team', icon: UsersRound },
-  { title: 'Real-time chat', description: 'Direct messages and channels', icon: MessageCircleText },
-  { title: 'Files', description: 'Secure uploads with preview', icon: Files },
-  { title: 'Analytics and API', description: 'Insights and a public REST API', icon: ChartNoAxesCombined },
-]
-
-export function MainContent() {
+export function LandingPage() {
   return (
-
-    <main className="flex-1 flex flex-col p-6 gap-3">
-      <div className="flex-1 flex flex-col gap-3 items-center md:flex-row">
-        <section className="self-start md:self-center flex flex-col gap-3 md:flex-1">
-          <h1 className="text-4xl font-bold tracking-tight">
-            Simplified Systems,<br />
-            <span className="text-primary">Superior Results.</span>
-          </h1>
-          <p className="text-page">
-            Tasks, chat, files and analytics for small businesses, in one <br />
-            real-time workspace your whole team can use at the same time.
-          </p>
-          <div className="flex gap-2 w-full max-w-md">
-            <Link className="flex-1 font-medium bg-surface text-center p-2 rounded-md" to="/signin42">Continue with 42</Link>
-            <Link className="flex-1 font-medium bg-primary text-surface text-center p-2 rounded-md" to="/signup">Get Started</Link>
-          </div>
-        </section>
-
-        <DashboardPreview className="w-full max-w-lg flex-1" />
-      </div>
-
-
-      <section className="flex-1 flex flex-col">
-        <ul className="flex-1 flex gap-3 px-2 scroll-px-2 overflow-x-auto snap-x overscroll-auto
-         md:tall:flex-wrap md:tall:overflow-visible md:tall:px-0">
-          {FEATURES.map(({ title, description, icon: Icon }) => (
-            <li className="snap-start shrink-0 border-2 border-foreground/30 rounded-xl flex flex-col items-center justify-center px-3 bg-surface
-            tall:basis-[45%] tall:grow md:tall:basis-auto" key={title}>
-              <Icon size={35} />
-              <h2 className="mt-5 text-md font-medium">{title}</h2>
-              <p className="text-page text-sm font-thin">{description}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </main >
+    <PublicLayout>
+      <Outlet />
+    </PublicLayout>
   )
 }
 
-
-export function LandingPage() {
+export function MainContent() {
   return (
-    <div className="h-screen flex flex-col">
-      <header className="relative h-fit flex items-center justify-between border-b-2 border-foreground/20 bg-surface/50 px-6 py-3">
-        <NavigationBar />
-      </header>
+    <main className="mx-auto flex w-full max-w-296 flex-1 flex-col justify-evenly gap-[clamp(0.75rem,4dvh,3rem)] px-4 py-[clamp(0.75rem,4dvh,3rem)] sm:px-8 lg:px-16 [@media(max-height:440px)]:gap-2 [@media(max-height:440px)]:py-2">
+      <section className="grid items-center gap-[clamp(0.75rem,4dvh,4rem)] md:grid-cols-[1fr_1.05fr] [@media(max-height:440px)]:grid-cols-1" aria-labelledby="landing-title">
+        <div>
+          <h1 className="text-[clamp(1.75rem,min(4vw,7dvh),3rem)] leading-[1.1] font-bold" id="landing-title">
+            Simplified Systems,
+            <span className="block text-primary">Superior Results.</span>
+          </h1>
+          <p className="mt-[clamp(0.5rem,2dvh,1rem)] mb-[clamp(0.75rem,3dvh,1.5rem)] max-w-104 text-muted">
+            Tasks, chat, files and analytics for small businesses, in one
+            real-time workspace your whole team can use at the same time.
+          </p>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <a className={`${PRIMARY_ACTION} min-w-31`} href="/register">Get started</a>
+            <a className={`${ACTION} min-w-31 border-foreground/15 bg-surface`} href="/login">Continue with 42</a>
+          </div>
+        </div>
 
-      <Outlet />
+        <DashboardPreview />
+      </section>
 
-      <footer className="flex flex-row items-center justify-between h-fit bg-surface/50 px-6 py-3">
-        <small>© 2026 Nexa</small>
-        <nav className="flex gap-2" aria-label="Legal">
-          <a href="/privacy">Privacy Policy</a>
-          <a href="/terms">Terms of Service</a>
-        </nav>
-      </footer>
-    </div >
+      <ul className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:gap-8 sm:[@media(max-height:440px)]:grid-cols-4" id="features" aria-label="Nexa features" role="list">
+        {FEATURES.map(({ title, description }) => (
+          <li key={title} className="rounded-lg border border-foreground/15 bg-surface px-3 py-[clamp(0.5rem,2.5dvh,1.25rem)] sm:px-5">
+            <span className="mb-2 hidden size-4.5 [@media(min-height:760px)]:block rounded-full border border-primary/40 bg-primary/10" aria-hidden="true" />
+            <h2 className="text-[0.95rem] font-bold">{title}</h2>
+            <p className="text-sm text-muted">{description}</p>
+          </li>
+        ))}
+      </ul>
+    </main>
   )
 }
