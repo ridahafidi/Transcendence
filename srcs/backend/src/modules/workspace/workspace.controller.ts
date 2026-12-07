@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import * as workspaceService from "@/modules/workspace/workspace.service";
-import { BadRequestError } from "@/errors/http-errors";
+import { BadRequestError, UnauthorizedError } from "@/errors/http-errors";
 import {
   paginationSchema,
   workspaceSchema,
@@ -8,8 +8,14 @@ import {
   updateWorkspaceSchema,
 } from "@repo/shared";
 
+function requireUserId(req: Request): string {
+  const userId = req.user?.id;
+  if (!userId) throw new UnauthorizedError();
+  return userId;
+}
+
 export async function getWorkspaces(req: Request, res: Response) {
-  const userId = req.user.id;
+  const userId = requireUserId(req);
   const validation = paginationSchema.safeParse(req.query);
 
   if (!validation.success) {
@@ -39,7 +45,7 @@ export async function createWorkspace(req: Request, res: Response) {
       "INVALID_WORKSPACE_INFO",
     );
   }
-  const userId = req.user.id;
+  const userId = requireUserId(req);
   const { name, description } = validation.data;
   const result = await workspaceService.createWorkspace(
     userId,
@@ -56,7 +62,7 @@ export async function deleteWorkspace(req: Request, res: Response) {
     throw new BadRequestError("Invalid workspace ID", "INVALID_WORKSPACE_ID");
   }
 
-  const userId = req.user.id;
+  const userId = requireUserId(req);
   const { workspaceId } = validation.data;
 
   await workspaceService.deleteWorkspace(workspaceId, userId);
@@ -64,7 +70,7 @@ export async function deleteWorkspace(req: Request, res: Response) {
 }
 
 export async function updateWorkspace(req: Request, res: Response) {
-  const userId = req.user.id;
+  const userId = requireUserId(req);
 
   const paramsValidation = workspaceIdSchema.safeParse(req.params);
   const bodyValidation = updateWorkspaceSchema.safeParse(req.body);
