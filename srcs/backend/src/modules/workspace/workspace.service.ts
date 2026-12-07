@@ -1,5 +1,5 @@
 import * as workspaceRepository from "@/modules/workspace/workspace.repository";
-import { BadRequestError } from "@/errors/http-errors";
+import type { UpdateWorkspaceInput } from "@repo/shared";
 
 export async function getWorkspacesByUserId(
   userId: string,
@@ -19,7 +19,6 @@ export async function createWorkspace(
   name: string,
   description: string | undefined,
 ) {
-
   const workspaces = await workspaceRepository.createWorkspace(
     ownerId,
     name,
@@ -27,4 +26,16 @@ export async function createWorkspace(
   );
 
   return workspaces;
+}
+
+export async function deleteWorkspace(workspaceId: string, userId: string) {
+  await workspaceRepository.deleteWorkspace(workspaceId, userId);
+}
+
+export async function updateWorkspace(
+  workspaceId: string,
+  userId: string,
+  data: UpdateWorkspaceInput,
+) {
+  return await workspaceRepository.updateWorkspace(workspaceId, userId, data);
 }

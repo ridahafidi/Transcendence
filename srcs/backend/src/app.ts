@@ -7,13 +7,14 @@ import { NotFoundError } from '@/errors/http-errors';
 import { errorHandler } from '@/errors/error-handler';
 import { sessionMiddleware } from '@/config/session';
 import cookieParser from 'cookie-parser';
+// import userRouter from "@/modules/users/routes/user.routes";
 
 const app: Express = express();
 app.use(sessionMiddleware);
 app.use(express.json());
 app.use(cookieParser());
 app.use('/api/v1/auth', authRoutes);
-app.use('/api/v1', userRoutes);
+// app.use('/api/v1', userRouter);
 app.use('/api/v1/friendships', friendshipRoutes);
 
 
