@@ -6,7 +6,6 @@ import authRoutes from '@/modules/auth/routes/auth.routes';
 import { NotFoundError } from '@/errors/http-errors';
 import { errorHandler } from '@/errors/error-handler';
 import { sessionMiddleware } from '@/config/session';
-import { pool } from '@/config/database';
 import cookieParser from 'cookie-parser';
 // import userRouter from "@/modules/users/routes/user.routes";
 

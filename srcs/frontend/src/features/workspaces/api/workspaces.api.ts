@@ -6,65 +6,45 @@ import type {
   WorkspaceItem,
 } from '../types/workspace.types'
 
-type WorkspaceRecord = Omit<WorkspaceItem, 'id' | 'members'> & {
-  id: string | number
-  members?: WorkspaceItem['members'] | null
-}
+type RawWorkspacePayload = WorkspaceItem | { workspace: WorkspaceItem }
+type RawWorkspacesPayload = WorkspaceItem[] | GetWorkspacesResponse
 
-type ResponseData<T> = T | { data: T }
-type WorkspaceList = Omit<GetWorkspacesResponse, 'workspaces'> & {
-  workspaces: WorkspaceRecord[]
-  pagination?: Omit<GetWorkspacesResponse, 'workspaces'>
-}
-
-function unwrap<T>(response: ResponseData<T>): T {
-  return typeof response === 'object' && response !== null && 'data' in response
-    ? response.data
-    : response
-}
-
-function normalizeWorkspace(workspace: WorkspaceRecord): WorkspaceItem {
-  return {
-    ...workspace,
-    id: String(workspace.id),
-    members: Array.isArray(workspace.members) ? workspace.members : [],
+function unwrapWorkspace(data: RawWorkspacePayload): WorkspaceItem {
+  if ('workspace' in data) {
+    return data.workspace
   }
-}
-
-async function getWorkspaces(params: GetWorkspacesParams = {}, signal?: AbortSignal): Promise<GetWorkspacesResponse> {
-  const query: Record<string, string | number> = {}
-  if (params.sort) query.sort = params.sort
-  if (params.page !== undefined) query.page = params.page
-  if (params.limit !== undefined) query.limit = params.limit
-  if (params.search) query.search = params.search
-  if (params.filter && params.filter !== 'all') query.filter = params.filter
-
-  const { data } = await api.get<ResponseData<WorkspaceRecord[] | WorkspaceList>>('/workspaces', { params: query, signal })
-  const result = unwrap(data)
-  if (Array.isArray(result)) return { workspaces: result.map(normalizeWorkspace) }
-
-  const { total, page, limit, totalPages } = result.pagination ?? result
-  return { workspaces: result.workspaces.map(normalizeWorkspace), total, page, limit, totalPages }
+  return data
 }
 
 export const workspacesApi = {
-  getWorkspaces,
+  async getWorkspaces(params: GetWorkspacesParams = {}): Promise<GetWorkspacesResponse> {
+    const query: Record<string, string | number> = {}
+    if (params.sort) query.sort = params.sort
+    if (params.page !== undefined) query.page = params.page
+    if (params.limit !== undefined) query.limit = params.limit
+    if (params.search) query.search = params.search
+    if (params.filter && params.filter !== 'all') query.filter = params.filter
 
-  async getWorkspaceById(id: string, signal?: AbortSignal): Promise<WorkspaceItem | null> {
-    // The workspace list contains the details and is scoped to the signed-in user.
-    let page = 1
-    while (true) {
-      const result = await getWorkspaces({ page, limit: 50 }, signal)
-      const workspace = result.workspaces.find((item) => item.id === id)
-      if (workspace) return workspace
-      if (!result.workspaces.length || page >= (result.totalPages ?? 1)) return null
-      page++
+    const { data } = await api.get<RawWorkspacesPayload>('/workspaces', { params: query })
+    if (Array.isArray(data)) {
+      return { workspaces: data }
+    }
+    return {
+      workspaces: Array.isArray(data.workspaces) ? data.workspaces : [],
+      total: data.total,
+      page: data.page,
+      limit: data.limit,
+      totalPages: data.totalPages,
     }
   },
 
+  async getWorkspaceById(id: string): Promise<WorkspaceItem> {
+    const { data } = await api.get<RawWorkspacePayload>(`/workspaces/${encodeURIComponent(id)}`)
+    return unwrapWorkspace(data)
+  },
+
   async createWorkspace(payload: CreateWorkspacePayload): Promise<WorkspaceItem> {
-    const { data } = await api.post<ResponseData<WorkspaceRecord | { workspace: WorkspaceRecord }>>('/workspaces', payload)
-    const result = unwrap(data)
-    return normalizeWorkspace('workspace' in result ? result.workspace : result)
+    const { data } = await api.post<RawWorkspacePayload>('/workspaces', payload)
+    return unwrapWorkspace(data)
   },
 }

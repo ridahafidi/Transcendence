@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { useAuth } from '../features/auth/context/useAuth'
+import { Link } from 'react-router'
 import { Avatar } from './Avatar'
 import { profileInitials } from '../features/settings/profile-preview'
 import type { ProfileSettings } from '../features/settings/profile-preview'
@@ -25,26 +24,24 @@ export function SidebarIcon({ path }: { path: string }) {
   )
 }
 
-export default function Sidebar({ activePage, profile }: { activePage?: string; profile: ProfileSettings }) {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
-  const [isLoggingOut, setIsLoggingOut] = useState(false)
+export default function Sidebar({ activePage, profile, displayName, roleLabel, onLogout, isLoggingOut }: {
+  activePage?: string
+  profile: ProfileSettings
+  displayName: string
+  roleLabel: string
+  onLogout: () => Promise<void>
+  isLoggingOut: boolean
+}) {
   const [logoutError, setLogoutError] = useState('')
-  const displayName = user?.displayName || user?.username || profile.displayName
 
   async function handleLogout() {
     setLogoutError('')
-    setIsLoggingOut(true)
 
     try {
-      await logout()
+      await onLogout()
     } catch {
       setLogoutError('Could not log out. Try again.')
-      setIsLoggingOut(false)
-      return
     }
-
-    void navigate('/login', { replace: true })
   }
 
   return (
@@ -69,7 +66,7 @@ export default function Sidebar({ activePage, profile }: { activePage?: string; 
             <Avatar initials={profileInitials(displayName)} src={profile.avatar} />
             <span className="min-w-0 text-sm leading-tight">
               <span className="block truncate">{displayName}</span>
-              <span className="block text-xs text-muted">{user?.globalRole ?? 'Member'}</span>
+              <span className="block text-xs text-muted">{roleLabel}</span>
             </span>
           </Link>
 

@@ -130,16 +130,16 @@ export default function WorkspacesPage() {
   useEffect(() => {
     if (!workspaceId || workspaceFromList || isLoading) return
 
-    const controller = new AbortController()
+    let active = true
 
     workspacesApi
-      .getWorkspaceById(workspaceId, controller.signal)
+      .getWorkspaceById(workspaceId)
       .then((ws) => {
-        if (controller.signal.aborted) return
-        setDetailState({ id: workspaceId, workspace: ws, notFound: !ws, error: null })
+        if (!active) return
+        setDetailState({ id: workspaceId, workspace: ws, notFound: false, error: null })
       })
       .catch((err) => {
-        if (controller.signal.aborted) return
+        if (!active) return
         const parsed = parseApiError(err)
         setDetailState({
           id: workspaceId,
@@ -149,7 +149,9 @@ export default function WorkspacesPage() {
         })
       })
 
-    return () => controller.abort()
+    return () => {
+      active = false
+    }
   }, [workspaceId, workspaceFromList, isLoading])
 
   const query = search.trim().toLowerCase()
@@ -343,7 +345,7 @@ export default function WorkspacesPage() {
           <h2 id="new-workspace-title" className="text-xl font-semibold">New workspace</h2>
           <label className="grid gap-1 text-sm">
             Name
-            <input name="name" required minLength={2} maxLength={80} pattern={'.*\\S.*'} className={CONTROL} />
+            <input name="name" required maxLength={80} pattern={'.*\\S.*'} className={CONTROL} />
           </label>
           <label className="grid gap-1 text-sm">
             Description
@@ -356,7 +358,7 @@ export default function WorkspacesPage() {
           )}
           <div className="flex justify-end gap-2">
             <button type="button" className={`${CONTROL} cursor-pointer`} onClick={() => createDialog.current?.close()}>Cancel</button>
-            <button type="submit" disabled={isCreating} className={PRIMARY}>
+            <button type="submit" disabled={isCreating} className={PRIMARY} onClick={() => createWorkspace}>
               {isCreating ? 'Creating…' : 'Create workspace'}
             </button>
           </div>

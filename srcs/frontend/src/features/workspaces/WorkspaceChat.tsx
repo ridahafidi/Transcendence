@@ -21,7 +21,7 @@ export function WorkspaceChat({ name, description, memberCount, messages, onSend
       <section className={PANEL}>
         <h2 className="font-medium"># {channel}</h2>
         <p className="mt-1 border-b border-foreground/10 pb-3 text-xs text-muted">{memberCount} members · Workspace conversation</p>
-        <ul className="my-4 grid max-h-80 gap-3 overflow-y-auto md:max-h-none md:overflow-visible" aria-label="Chat messages" role="list">
+        <ul className="my-4 grid max-h-80 gap-3 overflow-y-auto" aria-label="Chat messages" role="list">
           {messages.map(({ author, time, text }, index) => (
             <li key={index} className={author === 'You' ? 'ml-auto w-fit max-w-[85%]' : 'w-fit max-w-[85%]'}>
               <p className="mb-1 text-xs text-muted">{author} · {time}</p>
