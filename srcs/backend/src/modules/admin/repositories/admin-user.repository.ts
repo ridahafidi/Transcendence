@@ -1,6 +1,6 @@
-
 import { pool } from '@/config/database';
 import { findUserByUsernameOrEmail, createUser, type CreateUserInput } from '@/modules/auth/repositories/user.repository';
+import { AppError } from '@repo/shared/errors/app-error';
 
 export interface UserData {
     id: string;
@@ -70,7 +70,7 @@ export async function getUserById(userId: string): Promise<UserData | null> {
 export async function registerUser(input: CreateUserInput): Promise<UserData> {
     const existingUser = await findUserByUsernameOrEmail(input.username, input.email);
     if (existingUser) {
-        throw new Error('Username or email already exists');
+        throw new AppError('Username or email already exists', 409, 'USERNAME_ALREADY_EXISTS');
     }
 
     const createdUser = await createUser(input);
@@ -140,7 +140,7 @@ export async function updateAdminUser(input: UpdateAdminUserInput): Promise<User
     return result.rows[0];
 }
 
-export async function deactivateUser(userId: string): Promise<boolean | null> {
+export async function deactivateUser(userId: string): Promise<boolean> {
     const result = await pool.query(`
         UPDATE users
         SET is_active = FALSE, updated_at = NOW()
@@ -148,7 +148,7 @@ export async function deactivateUser(userId: string): Promise<boolean | null> {
     `, [userId]);
 
     if (result.rowCount === 0) {
-        return null; // User not found
+        return false; // User not found
     }
 
     return true; // User deactivated successfully   

@@ -1,4 +1,3 @@
-
 import { pool } from '@/config/database';
 import { createHash } from 'node:crypto';
 
@@ -30,7 +29,6 @@ export async function findApiKeysByUserId(userId: string): Promise<ApiKeyMetadat
     return result.rows;
 }
 
-
 export async function findApiKeyByHash(hashedApiKey: string): Promise<ApiKey | null> {
     const result = await pool.query<ApiKey>(
         `SELECT
@@ -50,7 +48,6 @@ export async function findApiKeyByHash(hashedApiKey: string): Promise<ApiKey | n
     return result.rows[0] ?? null;
 }
 
-
 export async function updateApiKeyLastUsed(apiKeyId: string): Promise<void> {
     await pool.query(
         `UPDATE api_keys
@@ -66,7 +63,7 @@ export async function createApiKey(
     apiKey: string
 ): Promise<void> {
     if (!userId || !name || !apiKey) {
-        throw new Error('User ID, API key name, and API key must be provided');
+        throw new Error('Missing required arguments for creating an API key.');
     }
 
     const hashedApiKey = createHash('sha256')
@@ -82,7 +79,7 @@ export async function createApiKey(
 
 export async function revokeApiKey(userId: string, apiKeyId: string): Promise<boolean> {
     if (!userId || !apiKeyId) {
-        throw new Error('User ID and API key ID must be provided');
+        throw new Error('Missing required arguments for revoking an API key.');
     }
 
     const result = await pool.query(

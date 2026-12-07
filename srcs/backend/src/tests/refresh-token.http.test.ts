@@ -3,7 +3,7 @@ import {
     createRefreshSession
 } from '@/modules/auth/services/refresh-token.service';
 
-const BASE_URL = 'http://localhost:3000';
+const BASE_URL = 'http://localhost:3000/api/v1';
 
 async function main() {
     try {
@@ -20,7 +20,7 @@ async function main() {
 
         // First request: should rotate successfully.
         const firstResponse = await fetch(
-            `${BASE_URL}/api/auth/refresh`,
+            `${BASE_URL}/auth/refresh`,
             {
                 method: 'POST',
                 headers: { Cookie: cookie }
@@ -36,7 +36,7 @@ async function main() {
 
         // Second request: reuse the original token.
         const secondResponse = await fetch(
-            `${BASE_URL}/api/auth/refresh`,
+            `${BASE_URL}/auth/refresh`,
             {
                 method: 'POST',
                 headers: { Cookie: cookie }

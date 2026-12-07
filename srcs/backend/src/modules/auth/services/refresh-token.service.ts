@@ -74,7 +74,12 @@ export async function rotateRefreshSession(token: string) {
         };
 
     } catch (error) {
-        await client.query('ROLLBACK');
+        try {
+            await client.query('ROLLBACK');
+        } catch (rollbackError) {
+            console.error('Refresh token transaction rollback failed:', rollbackError);
+        }
+
         throw error;
     } finally {
         client.release();

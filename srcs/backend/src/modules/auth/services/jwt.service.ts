@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { jwtConfig } from '@/config/jwt';
+import { AppError } from '@repo/shared/errors/app-error';
 
 export async function signAccessToken(userId: string): Promise<string> {
     return new SignJWT({})
@@ -20,7 +21,11 @@ export async function verifyAccessToken(token: string) {
     });
 
     if (!payload.sub) {
-        throw new Error('Invalid token: subject (sub) claim is missing.');
+        throw new AppError(
+            'Invalid access token.',
+            401,
+            'INVALID_TOKEN'
+        );
     }
 
     return payload;
