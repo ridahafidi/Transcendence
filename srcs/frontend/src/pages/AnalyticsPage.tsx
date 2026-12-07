@@ -123,7 +123,7 @@ export default function AnalyticsPage() {
         </dl>
 
         {days.length ? (
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <div className="grid gap-4"><ActivityCharts days={days} /></div>
             <div className="grid gap-4">
               <section className={PANEL}>
