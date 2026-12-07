@@ -23,9 +23,10 @@ services:
       - ./srcs/backend:/app
       - ./srcs/shared:/shared
       - /app/node_modules
-    env_file: 
+    env_file:
       - .env
-      - ./srcs/backend/.env
+      - path: ./srcs/backend/.env
+        required: false
     ports: [ "3000:3000" ]
     depends_on:
       db:
