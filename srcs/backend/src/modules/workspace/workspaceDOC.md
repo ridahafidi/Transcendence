@@ -26,12 +26,6 @@ Every workspace route requires authentication.
 
 The `authenticate` middleware reads the `access_token` cookie, verifies the JWT, and adds the authenticated user ID to `req.user.id`.
 
-Example cookie:
-
-```text
-access_token=<JWT>
-```
-
 Unauthenticated requests, missing cookies, invalid tokens, or tokens without a subject return HTTP `401`.
 
 ## 3. Available Endpoints
@@ -40,7 +34,8 @@ Unauthenticated requests, missing cookies, invalid tokens, or tokens without a s
 |---|---|---|
 | `GET` | `/api/v1/workspaces` | List workspaces the authenticated user belongs to |
 | `POST` | `/api/v1/workspaces` | Create a workspace owned by the authenticated user |
-
+| `PATCH` | `/api/v1/workspaces/:workspaceId` | Update a workspace name and/or description (owner or moderator) |
+| `DELETE` | `/api/v1/workspaces/:workspaceId` | Delete a workspace (owner only) |
 
 ## 4. List Workspaces
 
@@ -126,7 +121,7 @@ HTTP 200
 ```
 
 
-## 4. Create a Workspace
+## 5. Create a Workspace
 
 ### Request
 
@@ -210,41 +205,23 @@ HTTP 201
 }
 ```
 
-## 6. Database Design
+## 6. Update or Delete a Workspace
 
-The initial migration defines the core workspace tables.
+Both endpoints require a positive integer `workspaceId`. Invalid IDs return HTTP `400`.
 
-### `workspaces`
+### Update
 
-| Column | Type | Behavior |
-|---|---|---|
-| `id` | `BIGINT` identity | Primary key |
-| `name` | `VARCHAR(150)` | Required |
-| `description` | `TEXT` | Optional |
-| `created_by` | `BIGINT` | Foreign key to `users.id` |
-| `created_at` | `TIMESTAMPTZ` | Defaults to current time |
+```http
+PATCH /api/v1/workspaces/12
+Content-Type: application/json
+```
 
-Deleting a workspace user also does not cascade because `created_by` uses a normal foreign key. Deleting a workspace itself cascades to dependent member rows and related workspace rows such as tasks, where migrations define such cascades.
+Send at least one of `name` or `description`; unknown fields are rejected. Only workspace owners and moderators may update. Success returns HTTP `200` with the updated `id`, `name`, and `description`.
 
-### `workspace_members`
+### Delete
 
-| Column | Type | Behavior |
-|---|---|---|
-| `id` | `BIGINT` identity | Primary key |
-| `workspace_id` | `BIGINT` | Foreign key to `workspaces.id`; cascades on workspace deletion |
-| `user_id` | `BIGINT` | Foreign key to `users.id`; cascades on user deletion |
-| `role` | `VARCHAR(50)` | `OWNER`, `MODERATOR`, or `MEMBER`; defaults to `MEMBER` |
-| `joined_at` | `TIMESTAMPTZ` | Defaults to current time |
+```http
+DELETE /api/v1/workspaces/12
+```
 
-The pair `(workspace_id, user_id)` is unique, so a user can belong to a workspace only once.
-
-The creator is inserted with role `OWNER`. No other membership-management endpoint or role-change endpoint is implemented currently.
-
-### Workspace-related indexes
-
-The initial migration adds:
-
-- `idx_workspace_members_user_id` on `workspace_members(user_id)`
-- `idx_tasks_workspace_status` on `tasks(workspace_id, status)`
-
-These support filtering workspaces by membership and counting tasks by workspace/status.
+Only the workspace owner may delete it. Success returns HTTP `204` with no body; deletion cascades to related workspace data. Requests without the required role return HTTP `403`.

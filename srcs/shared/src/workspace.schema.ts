@@ -10,9 +10,24 @@ export const workspaceSchema = z.object({
     })
     .trim()
     .min(2, "Name must contain at least 2 characters.")
-    .max(255, "Name must not exceed 255 characters."),
+    .max(150, "Name must not exceed 255 characters."),
 
-  description: z.string().trim().max(2000, "Name must not exceed 2000 characters.").optional(),
+  description: z
+    .string()
+    .trim()
+    .max(2000, "Name must not exceed 2000 characters.")
+    .optional(),
 });
 
-export type WorkspaceInput = z.infer<typeof workspaceSchema>;
+export const workspaceIdSchema = z.object({
+  workspaceId: z.string().regex(/^[1-9]\d*$/),
+});
+
+export const updateWorkspaceSchema = workspaceSchema
+  .partial()
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field must be provided",
+  });
+
+export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>;

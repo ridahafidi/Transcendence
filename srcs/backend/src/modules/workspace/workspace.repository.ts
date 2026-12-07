@@ -1,5 +1,7 @@
 import { pool } from "@/config/database";
 import { AppError } from "@/errors/app-error";
+import { ForbiddenError } from "@/errors/http-errors";
+import type { UpdateWorkspaceInput } from "@repo/shared";
 
 export async function getWorkspacesByUserId(
   userId: string,
@@ -140,4 +142,50 @@ export async function createWorkspace(
   } finally {
     client.release();
   }
+}
+
+export async function deleteWorkspace(workspaceId: string, userId: string) {
+  const result = await pool.query(
+    `DELETE FROM workspaces w
+     USING workspace_members wm
+     WHERE w.id = $1
+       AND wm.workspace_id = w.id
+       AND wm.user_id = $2
+       AND wm.role = 'OWNER'`,
+    [workspaceId, userId],
+  );
+
+  if (result.rowCount === 0) {
+    throw new ForbiddenError("Only the owner can delete this workspace");
+  }
+}
+
+export async function updateWorkspace(
+  workspaceId: string,
+  userId: string,
+  data: UpdateWorkspaceInput,
+) {
+  const result = await pool.query(
+    `
+    UPDATE workspaces AS w
+    SET
+      name = COALESCE($3, w.name),
+      description = COALESCE($4, w.description)
+    FROM workspace_members AS wm
+    WHERE w.id = $1
+      AND wm.workspace_id = w.id
+      AND wm.user_id = $2
+      AND wm.role IN ('OWNER', 'MODERATOR')
+    RETURNING w.id::TEXT AS id, w.name, w.description;
+    `,
+    [workspaceId, userId, data.name ?? null, data.description ?? null],
+  );
+
+  if (result.rowCount === 0) {
+    throw new ForbiddenError(
+      "You do not have permission to update this workspace",
+    );
+  }
+
+  return result.rows[0];
 }
