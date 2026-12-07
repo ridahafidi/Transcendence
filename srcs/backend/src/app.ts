@@ -1,18 +1,21 @@
-import { sessionMiddleware } from '@/config/session';
-import authRoutes from '@/modules/auth/routes/auth.routes';
-import cookieParser from 'cookie-parser';
 import express, { type Express, type Request, type Response } from "express";
-import { pool } from '@/config/database';
+import friendshipRoutes from '@/modules/friendships/routes/friendship.routes';
 import { authenticate } from '@/modules/auth/middlewares/authenticate';
 import workspaceRoutes from '@/modules/workspace/workspace.routes';
+import authRoutes from '@/modules/auth/routes/auth.routes';
 import { NotFoundError } from '@/errors/http-errors';
 import { errorHandler } from '@/errors/error-handler';
+import { sessionMiddleware } from '@/config/session';
+import cookieParser from 'cookie-parser';
+// import userRouter from "@/modules/users/routes/user.routes";
 
 const app: Express = express();
 app.use(sessionMiddleware);
 app.use(express.json());
 app.use(cookieParser());
 app.use('/api/v1/auth', authRoutes);
+// app.use('/api/v1', userRouter);
+app.use('/api/v1/friendships', friendshipRoutes);
 
 
 app.use('/api/v1/workspaces', workspaceRoutes);

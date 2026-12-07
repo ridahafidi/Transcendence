@@ -1,19 +1,41 @@
 import * as workspaceRepository from "@/modules/workspace/workspace.repository";
-import { BadRequestError } from "@/errors/http-errors"; 
+import type { UpdateWorkspaceInput } from "@repo/shared";
 
-export async function getWorkspacesByUserId(userId: string) {
-  const workspaces = await workspaceRepository.getWorkspacesByUserId(userId);
+export async function getWorkspacesByUserId(
+  userId: string,
+  page: number,
+  limit: number,
+) {
+  const workspaces = await workspaceRepository.getWorkspacesByUserId(
+    userId,
+    page,
+    limit,
+  );
+
+  return workspaces;
+}
+export async function createWorkspace(
+  ownerId: string,
+  name: string,
+  description: string | undefined,
+) {
+  const workspaces = await workspaceRepository.createWorkspace(
+    ownerId,
+    name,
+    description,
+  );
 
   return workspaces;
 }
 
-export async function createWorkspace(ownerId: string, name: string, description: string | undefined) {
-   
-  if (!name || typeof name != "string" || !name.trim() || name.length < 2) { // ! 
-    throw new BadRequestError("Workspace name is not valid", "INVALID_WORKSPACE_NAME");
-  }
+export async function deleteWorkspace(workspaceId: string, userId: string) {
+  await workspaceRepository.deleteWorkspace(workspaceId, userId);
+}
 
-  const workspaces = await workspaceRepository.createWorkspace(ownerId, name, description);
-
-  return workspaces;
+export async function updateWorkspace(
+  workspaceId: string,
+  userId: string,
+  data: UpdateWorkspaceInput,
+) {
+  return await workspaceRepository.updateWorkspace(workspaceId, userId, data);
 }

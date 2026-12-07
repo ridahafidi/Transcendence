@@ -1,7 +1,14 @@
-import { pool } from '@/config/database'
-import { AppError } from '@/errors/app-error';
+import { pool } from "@/config/database";
+import { AppError } from "@/errors/app-error";
+import { ForbiddenError } from "@/errors/http-errors";
+import type { UpdateWorkspaceInput } from "@repo/shared";
 
-export async function getWorkspacesByUserId(userId: string) {
+export async function getWorkspacesByUserId(
+  userId: string,
+  page: number,
+  limit: number,
+) {
+  const offset = (page - 1) * limit;
   const query = `
   SELECT
     w.id::TEXT AS id,
@@ -51,54 +58,134 @@ export async function getWorkspacesByUserId(userId: string) {
   WHERE wm.user_id = $1
 
   ORDER BY w.created_at DESC
+  LIMIT $2 OFFSET $3
   `;
+  const result = await pool.query(query, [userId, limit, offset]);
 
-  const result = await pool.query(query, [userId]);
+  const countResult = await pool.query(
+    // counting the number of workspaces a user has
+    `
+    SELECT COUNT(*)::INT AS total
+    FROM workspaces w
+    JOIN workspace_members wm ON wm.workspace_id = w.id
+    WHERE wm.user_id = $1
+  `,
+    [userId],
+  );
+  const total = countResult.rows[0].total;
 
-  return result.rows;
+  return {
+    workspaces: result.rows,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 }
-export async function createWorkspace(ownerId: string, name: string, description?: string) {
-  
+export async function createWorkspace(
+  ownerId: string,
+  name: string,
+  description?: string,
+) {
   const client = await pool.connect();
 
   try {
-
-    await client.query('BEGIN');
+    await client.query("BEGIN");
 
     const workspaceResult = await client.query(
       `
         INSERT INTO workspaces (name, description, created_by) VALUES ($1, $2, $3)
         RETURNING id, name, description`,
-      [name, description?.trim() || null, ownerId] // descirption? => if the description null or undefined it returns undefined instead of throwing an error inside trim() 
+      [name, description?.trim() || null, ownerId], // descirption? => if the description null or undefined it returns undefined instead of throwing an error inside trim()
     );
     const workspace = workspaceResult.rows[0];
-    console.log(workspace.rows);
+    if (!workspace) {
+      throw new AppError("Failed to create workspace");
+    }
 
     await client.query(
       `
        INSERT INTO workspace_members (workspace_id, user_id, role)
-       VALUES ($1, $2, 'OWNER')`
-      , [workspace.id, ownerId]
-    )
-    await client.query('COMMIT')
+       VALUES ($1, $2, 'OWNER')`,
+      [workspace.id, ownerId],
+    );
 
-    return (
-      {
-        id: workspace.id,
-        name: workspace.name,
-        description: workspace.description,
-        taskCount: 0,
-        progressPercentage: 0,
-        members: [],
-      }
-    ) // !}
-  }
-  catch (error) {
-    await client.query('ROLLBACK');
+    const ownerResult = await client.query(
+      `
+        SELECT
+          u.id::TEXT AS id,
+          COALESCE(u.display_name, u.username) AS name,
+          u.badge_color AS "badgeColor"
+        FROM users u
+        WHERE u.id = $1
+      `,
+      [ownerId],
+    );
+    await client.query("COMMIT");
+
+    const members = ownerResult.rows[0] ? [ownerResult.rows[0]] : []; // getting the user who created the workspace info
+
+    return {
+      id: workspace.id,
+      name: workspace.name,
+      description: workspace.description,
+      taskCount: 0,
+      progressPercentage: 0,
+      members,
+    };
+  } catch (error) {
+    await client.query("ROLLBACK");
     console.error("Create workspace error: ", error); // ? DEBUG
     throw new AppError("Failed to create workspace");
-  }
-  finally {
+  } finally {
     client.release();
   }
+}
+
+export async function deleteWorkspace(workspaceId: string, userId: string) {
+  const result = await pool.query(
+    `DELETE FROM workspaces w
+     USING workspace_members wm
+     WHERE w.id = $1
+       AND wm.workspace_id = w.id
+       AND wm.user_id = $2
+       AND wm.role = 'OWNER'`,
+    [workspaceId, userId],
+  );
+
+  if (result.rowCount === 0) {
+    throw new ForbiddenError("Only the owner can delete this workspace");
+  }
+}
+
+export async function updateWorkspace(
+  workspaceId: string,
+  userId: string,
+  data: UpdateWorkspaceInput,
+) {
+  const result = await pool.query(
+    `
+    UPDATE workspaces AS w
+    SET
+      name = COALESCE($3, w.name),
+      description = COALESCE($4, w.description)
+    FROM workspace_members AS wm
+    WHERE w.id = $1
+      AND wm.workspace_id = w.id
+      AND wm.user_id = $2
+      AND wm.role IN ('OWNER', 'MODERATOR')
+    RETURNING w.id::TEXT AS id, w.name, w.description;
+    `,
+    [workspaceId, userId, data.name ?? null, data.description ?? null],
+  );
+
+  if (result.rowCount === 0) {
+    throw new ForbiddenError(
+      "You do not have permission to update this workspace",
+    );
+  }
+
+  return result.rows[0];
 }

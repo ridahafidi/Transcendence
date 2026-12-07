@@ -1,0 +1,116 @@
+import type {PoolClient} from 'pg';
+
+export interface CreateFileData {
+    owner_id: string;
+    original_name: string;
+    stored_name: string;
+    mime_type: string;
+    size_bytes: string;
+    storage_path: string;
+}
+
+export interface FileRecord{
+    id: string;
+    owner_id: string;
+    original_name: string;
+    stored_name: string;
+    mime_type: string;
+    size_bytes: string;
+    storage_path: string;
+}
+
+export async function createFile(client: PoolClient, data: CreateFileData): Promise<FileRecord | null> {
+    const result = await client.query<FileRecord>(
+        `INSERT INTO files (
+            owner_id,
+            original_name,
+            stored_name,
+            mime_type,
+            size_bytes,
+            storage_path
+        )
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING id, owner_id, original_name, stored_name, mime_type, size_bytes, storage_path;`,
+        [
+            data.owner_id,
+            data.original_name,
+            data.stored_name,
+            data.mime_type,
+            data.size_bytes,
+            data.storage_path
+        ]
+    );
+    const file = result.rows[0];
+    if (!file) {
+        return null;
+    }
+    return file;
+}
+
+export async function findFileById(client: PoolClient, id: string): Promise<FileRecord | null> {
+    const result = await client.query<FileRecord>(
+        `SELECT
+        id,
+        owner_id,
+        original_name,
+        stored_name,
+        mime_type,
+        size_bytes,
+        storage_path
+        FROM files
+        WHERE id = $1`,
+        [id]
+    );
+    return result.rows[0] ?? null;
+}
+
+export async function findUserAvatarFile(client: PoolClient, userId: string): Promise<FileRecord | null> {
+    const result = await client.query<FileRecord>(
+        `SELECT
+        f.id,
+        f.owner_id,
+        f.original_name,
+        f.stored_name,
+        f.mime_type,
+        f.size_bytes,
+        f.storage_path
+        FROM files AS f
+        JOIN users AS u ON f.id = u.avatar_file_id AND f.owner_id = u.id
+        WHERE u.id = $1`,
+        [userId]
+    );
+    return result.rows[0] ?? null;
+}
+
+export async function updateUserAvatar(client: PoolClient, userId: string, fileId: string): Promise<boolean> {
+    const result = await client.query(
+        `UPDATE users
+        SET avatar_file_id = $1
+        WHERE id = $2`,[
+            fileId,
+            userId
+        ]
+    );
+    return result.rowCount === 1;
+}
+
+export async function clearUserAvatar(client: PoolClient, userId: string): Promise<boolean> {
+    const result = await client.query(
+        `UPDATE users
+        SET avatar_file_id = NULL
+        WHERE id = $1`,[
+            userId
+        ]
+    )
+    return result.rowCount === 1;
+}
+
+export async function deleteFileRecord(client: PoolClient, fileId: string): Promise<boolean> {
+    const result = await client.query(
+        `DELETE FROM files
+        WHERE id = $1`,[
+            fileId
+        ]
+    );
+    return result.rowCount === 1;
+}
