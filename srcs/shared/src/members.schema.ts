@@ -1,22 +1,16 @@
 import { z } from "zod";
-import { workspaceIdSchema } from "./workspace.schema";
+import { usernameSchema } from "./username.schema";
 
-export const userIdSchema = z.object({
-  userId: z.string().regex(/^[1-9]\d*$/),
-});
+export const memberRoleSchema = z.enum([
+  "MEMBER",
+  "MODERATOR",
+]);
 
-export const memberParamsSchema = workspaceIdSchema.merge(userIdSchema);
+export const addMemberSchema = z.object({
+  username: usernameSchema,
+  role: memberRoleSchema,
+}).strict();
 
-export const memberRoleSchema = z.enum(["MODERATOR", "MEMBER"]);
-
-export const addMemberSchema = userIdSchema.strict();
-
-export const updateMemberRoleSchema = z
-  .object({
-    role: memberRoleSchema,
-  })
-  .strict();
-
-export type AddMemberInput = z.infer<typeof addMemberSchema>;
-
-export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
+export type AddMemberInput = z.infer<
+  typeof addMemberSchema
+>;
