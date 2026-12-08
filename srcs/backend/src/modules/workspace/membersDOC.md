@@ -16,6 +16,8 @@ taken from that token; it is not supplied in the request body.
 |---|---|---|
 | `GET` | `/api/v1/workspaces/:workspaceId/members` | List members of a workspace |
 | `POST` | `/api/v1/workspaces/:workspaceId/members` | Add a user to a workspace |
+| `PATCH` | `/api/v1/workspaces/:workspaceId/members/:userId` | Change a workspace member's role |
+| `DELETE` | `/api/v1/workspaces/:workspaceId/members/:userId` | Remove a member from a workspace |
 
 `workspaceId` must be a positive integer represented as a string, such as
 `12`. An invalid ID returns HTTP `400` with code `INVALID_WORKSPACE_ID`.
@@ -120,4 +122,97 @@ HTTP `201`:
 | `403` | Requester is not permitted to add the requested role |
 | `404` | No active user was found with the supplied username |
 | `409` | The target user is already a member of this workspace |
+| `500` | Unexpected server or database error |
+
+## Update a member's role
+
+```http
+PATCH /api/v1/workspaces/12/members/8
+Cookie: access_token=<JWT>
+Content-Type: application/json
+```
+
+`workspaceId` identifies the workspace and `userId` identifies the existing
+member whose role should change. Both IDs must be positive integers. The
+requester is identified from authentication, not from the URL or body.
+
+### Request body
+
+```json
+{
+  "role": "MODERATOR"
+}
+```
+
+The only accepted field is `role`, which must be `MEMBER` or `MODERATOR`.
+Extra fields are rejected. This endpoint changes the role of an existing
+member; it does not add a user or transfer workspace ownership.
+
+### Permission rules
+
+Only a workspace `OWNER` can change a member's role. The target must already
+belong to the workspace, and the workspace owner cannot be targeted. The
+endpoint can promote a member to moderator or demote a moderator to member.
+Owners cannot be assigned or transferred through this endpoint.
+
+### Successful response
+
+HTTP `200`:
+
+```json
+{
+  "data": {
+    "userId": "8",
+    "role": "MODERATOR"
+  }
+}
+```
+
+### Errors
+
+| Status | Meaning |
+|---|---|
+| `400` | Invalid IDs (`INVALID_MEMBER_PARAMS`) or invalid role/body (`INVALID_MEMBER_ROLE`) |
+| `401` | Missing or invalid authentication |
+| `403` | Requester is not the workspace owner, target is not a member, or target is the owner |
+| `500` | Unexpected server or database error |
+
+## Remove a member
+
+```http
+DELETE /api/v1/workspaces/12/members/8
+Cookie: access_token=<JWT>
+```
+
+The URL identifies the workspace and the member to remove. The requester is
+identified from authentication; do not send a requester ID or request body.
+
+### Permission rules
+
+| Requester's workspace role | Target role | Allowed |
+|---|---|---|
+| `OWNER` | `MEMBER` or `MODERATOR` | Yes |
+| `OWNER` | `OWNER` | No |
+| `MODERATOR` | `MEMBER` | Yes |
+| `MODERATOR` | `MODERATOR` or `OWNER` | No |
+| `MEMBER` or not a workspace member | Any role | No |
+
+Members cannot remove themselves through this endpoint. An owner cannot remove
+the owner account; ownership must be transferred before the owner can leave,
+and ownership transfer is not currently supported.
+
+When a member is removed, any tasks in this workspace assigned to that member
+are set to unassigned. Other task data is retained.
+
+### Successful response
+
+HTTP `204 No Content` with an empty response body.
+
+### Errors
+
+| Status | Meaning |
+|---|---|
+| `400` | Invalid `workspaceId` or `userId` (`INVALID_MEMBER_PARAMS`) |
+| `401` | Missing or invalid authentication |
+| `403` | Requester lacks permission, workspace does not exist, or target is not a removable member |
 | `500` | Unexpected server or database error |

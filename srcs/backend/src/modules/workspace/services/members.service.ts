@@ -1,6 +1,6 @@
 import * as membersRepository from "@/modules/workspace/repositories/members.repository";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/errors/http-errors";
-import type { AddMemberInput } from "@repo/shared";
+import type { AddMemberInput, UpdateMemberRoleInput} from "@repo/shared";
 
 export async function getMembers(workspaceId: string, userId: string) {
   const result = await membersRepository.getMembers(workspaceId, userId);
@@ -62,5 +62,44 @@ export async function addMember(
     }
 
     throw error;
+  }
+}
+export async function updateMemberRole(
+  workspaceId: string,
+  requesterId: string,
+  targetUserId: string,
+  data: UpdateMemberRoleInput,
+) {
+  const result = await membersRepository.updateMemberRole(
+    workspaceId,
+    requesterId,
+    targetUserId,
+    data.role,
+  );
+
+  if (!result) {
+    throw new ForbiddenError(
+      "Cannot update this member's role",
+    );
+  }
+
+  return result;
+}
+
+export async function removeMember(
+  workspaceId: string,
+  requesterId: string,
+  targetUserId: string,
+): Promise<void> {
+  const removed = await membersRepository.removeMember(
+    workspaceId,
+    requesterId,
+    targetUserId,
+  );
+
+  if (!removed) {
+    throw new ForbiddenError(
+      "Cannot remove this workspace member",
+    );
   }
 }
