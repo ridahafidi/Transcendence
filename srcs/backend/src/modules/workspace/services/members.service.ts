@@ -1,5 +1,6 @@
 import * as membersRepository from "@/modules/workspace/repositories/members.repository";
-import { ForbiddenError, NotFoundError } from "@/errors/http-errors";
+import { ConflictError, ForbiddenError, NotFoundError } from "@/errors/http-errors";
+import type { AddMemberInput } from "@repo/shared";
 
 export async function getMembers(workspaceId: string, userId: string) {
   const result = await membersRepository.getMembers(workspaceId, userId);
@@ -12,4 +13,54 @@ export async function getMembers(workspaceId: string, userId: string) {
   }
 
   return result.members;
+}
+
+export async function addMember(
+  workspaceId: string,
+  requesterId: string,
+  data: AddMemberInput,
+) {
+  const requesterRole = await membersRepository.getMemberRole(
+    workspaceId,
+    requesterId,
+  );
+
+  if (
+    requesterRole !== "OWNER" &&
+    !(requesterRole === "MODERATOR" && data.role === "MEMBER")
+  ) {
+    throw new ForbiddenError("You do not have permission to add this member");
+  }
+
+  const targetUser = await membersRepository.findUserByUsername(data.username);
+
+  if (!targetUser) {
+    throw new NotFoundError("User not found"); // check if the user already in this workspace
+  }
+
+  try {
+    const result = await membersRepository.addMember(
+      workspaceId,
+      targetUser.id,
+      data.role,
+    );
+
+    if (!result) {
+      throw new ForbiddenError("You do not have permission to add this member");
+    }
+
+    return result;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "23505" &&
+      "constraint" in error &&
+      error.constraint === "workspace_members_workspace_id_user_id_key"
+    ) {
+      throw new ConflictError("User is already a member of this workspace");
+    }
+
+    throw error;
+  }
 }

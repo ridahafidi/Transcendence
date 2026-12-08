@@ -1,6 +1,7 @@
 # Workspace Backend Documentation
 
-This document describes the backend implementation of the workspace feature. It covers the Express routes, validation, service and repository layers, PostgreSQL schema, authentication, and error behavior. It does not document frontend components or frontend API calls.
+This document describes the workspace-level API. Workspace member endpoints
+are documented separately in `membersDOC.md`.
 
 ## 1. Base URL and Module Location
 
@@ -18,7 +19,6 @@ The implementation is split across:
 - `srcs/backend/src/modules/workspace/repositories/workspace.repository.ts`
 - `srcs/shared/src/workspace.schema.ts`
 - `srcs/shared/src/pagination.schema.ts`
-- `srcs/backend/src/db/migrations/001_initial_schema.sql`
 
 ## 2. Authentication
 
@@ -34,7 +34,6 @@ Unauthenticated requests, missing cookies, invalid tokens, or tokens without a s
 |---|---|---|
 | `GET` | `/api/v1/workspaces` | List workspaces the authenticated user belongs to |
 | `GET` | `/api/v1/workspaces/:workspaceId` | Get a workspace the authenticated user belongs to |
-| `GET` | `/api/v1/workspaces/:workspaceId/members` | List members (workspace members only) |
 | `POST` | `/api/v1/workspaces` | Create a workspace owned by the authenticated user |
 | `PATCH` | `/api/v1/workspaces/:workspaceId` | Update a workspace name and/or description (owner or moderator) |
 | `DELETE` | `/api/v1/workspaces/:workspaceId` | Delete a workspace (owner only) |
@@ -148,7 +147,7 @@ The shared Zod `workspaceSchema` requires:
 
 | Field | Type | Required | Constraints |
 |---|---|---|---|
-| `name` | String | Yes | Trimmed, 2 to 255 characters |
+| `name` | String | Yes | Trimmed, 2 to 150 characters |
 | `description` | String | No | Trimmed, maximum 2000 characters |
 
 Unknown fields are accepted or removed by Zod object parsing behavior rather than explicitly rejected by the controller.
@@ -238,18 +237,3 @@ Cookie: access_token=<JWT>
 Only workspace members can retrieve the workspace. A workspace the user does
 not belong to is returned as HTTP `404`. The response uses the same workspace
 shape as the list endpoint.
-
-## 8. Get Workspace Members
-
-```http
-GET /api/v1/workspaces/12/members
-Cookie: access_token=<JWT>
-```
-
-The endpoint returns the workspace's member list to authenticated workspace
-members. Both a workspace that does not exist and a caller who is not a member
-return HTTP `403` with code `WORKSPACE_ACCESS_DENIED`. This intentionally avoids
-revealing whether a workspace ID exists.
-
-An invalid workspace ID returns HTTP `400`. Unauthenticated requests return
-HTTP `401`.
