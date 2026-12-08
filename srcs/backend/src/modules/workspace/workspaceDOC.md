@@ -12,10 +12,10 @@ The workspace router is mounted at:
 
 The implementation is split across:
 
-- `srcs/backend/src/modules/workspace/workspace.routes.ts`
-- `srcs/backend/src/modules/workspace/workspace.controller.ts`
-- `srcs/backend/src/modules/workspace/workspace.service.ts`
-- `srcs/backend/src/modules/workspace/workspace.repository.ts`
+- `srcs/backend/src/modules/workspace/routes/workspace.routes.ts`
+- `srcs/backend/src/modules/workspace/controllers/workspace.controller.ts`
+- `srcs/backend/src/modules/workspace/services/workspace.service.ts`
+- `srcs/backend/src/modules/workspace/repositories/workspace.repository.ts`
 - `srcs/shared/src/workspace.schema.ts`
 - `srcs/shared/src/pagination.schema.ts`
 - `srcs/backend/src/db/migrations/001_initial_schema.sql`
@@ -33,6 +33,8 @@ Unauthenticated requests, missing cookies, invalid tokens, or tokens without a s
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/v1/workspaces` | List workspaces the authenticated user belongs to |
+| `GET` | `/api/v1/workspaces/:workspaceId` | Get a workspace the authenticated user belongs to |
+| `GET` | `/api/v1/workspaces/:workspaceId/members` | List members (workspace members only) |
 | `POST` | `/api/v1/workspaces` | Create a workspace owned by the authenticated user |
 | `PATCH` | `/api/v1/workspaces/:workspaceId` | Update a workspace name and/or description (owner or moderator) |
 | `DELETE` | `/api/v1/workspaces/:workspaceId` | Delete a workspace (owner only) |
@@ -225,3 +227,29 @@ DELETE /api/v1/workspaces/12
 ```
 
 Only the workspace owner may delete it. Success returns HTTP `204` with no body; deletion cascades to related workspace data. Requests without the required role return HTTP `403`.
+
+## 7. Get a Workspace
+
+```http
+GET /api/v1/workspaces/12
+Cookie: access_token=<JWT>
+```
+
+Only workspace members can retrieve the workspace. A workspace the user does
+not belong to is returned as HTTP `404`. The response uses the same workspace
+shape as the list endpoint.
+
+## 8. Get Workspace Members
+
+```http
+GET /api/v1/workspaces/12/members
+Cookie: access_token=<JWT>
+```
+
+The endpoint returns the workspace's member list to authenticated workspace
+members. Both a workspace that does not exist and a caller who is not a member
+return HTTP `403` with code `WORKSPACE_ACCESS_DENIED`. This intentionally avoids
+revealing whether a workspace ID exists.
+
+An invalid workspace ID returns HTTP `400`. Unauthenticated requests return
+HTTP `401`.

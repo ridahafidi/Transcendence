@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import * as workspaceService from "@/modules/workspace/workspace.service";
+import * as workspaceService from "@/modules/workspace/services/workspace.service";
 import { BadRequestError } from "@/errors/http-errors";
 import {
   paginationSchema,
@@ -9,9 +9,9 @@ import {
 } from "@repo/shared";
 
 export async function getWorkspaces(req: Request, res: Response) {
-  const userId = req.user.id;
+  const userId = req.user!.id;
   const validation = paginationSchema.safeParse(req.query);
-
+  
   if (!validation.success) {
     throw new BadRequestError(
       "Invalid pagination parameters", // TODO:replace with zod data
@@ -39,7 +39,7 @@ export async function createWorkspace(req: Request, res: Response) {
       "INVALID_WORKSPACE_INFO",
     );
   }
-  const userId = req.user.id;
+  const userId = req.user!.id;
   const { name, description } = validation.data;
   const result = await workspaceService.createWorkspace(
     userId,
@@ -56,7 +56,7 @@ export async function deleteWorkspace(req: Request, res: Response) {
     throw new BadRequestError("Invalid workspace ID", "INVALID_WORKSPACE_ID");
   }
 
-  const userId = req.user.id;
+  const userId = req.user!.id;
   const { workspaceId } = validation.data;
 
   await workspaceService.deleteWorkspace(workspaceId, userId);
@@ -64,7 +64,7 @@ export async function deleteWorkspace(req: Request, res: Response) {
 }
 
 export async function updateWorkspace(req: Request, res: Response) {
-  const userId = req.user.id;
+  const userId = req.user!.id;
 
   const paramsValidation = workspaceIdSchema.safeParse(req.params);
   const bodyValidation = updateWorkspaceSchema.safeParse(req.body);
@@ -85,6 +85,21 @@ export async function updateWorkspace(req: Request, res: Response) {
     workspaceId,
     userId,
     bodyValidation.data,
+  );
+
+  res.status(200).json({ data: result });
+}
+
+export async function getWorkspaceInfo(req: Request, res: Response) {
+  const paramsValidation = workspaceIdSchema.safeParse(req.params);
+
+  if (!paramsValidation.success) {
+    throw new BadRequestError("Invalid workspace ID", "INVALID_WORKSPACE_ID");
+  }
+
+  const result = await workspaceService.getWorkspaceById(
+    paramsValidation.data.workspaceId,
+    req.user!.id,
   );
 
   res.status(200).json({ data: result });

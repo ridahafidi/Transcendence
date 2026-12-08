@@ -1,7 +1,7 @@
 import express, { type Express, type Request, type Response } from "express";
 import friendshipRoutes from '@/modules/friendships/routes/friendship.routes';
 import { authenticate } from '@/modules/auth/middlewares/authenticate';
-import workspaceRoutes from '@/modules/workspace/workspace.routes';
+import workspaceRoutes from '@/modules/workspace/routes/workspace.routes';
 import authRoutes from '@/modules/auth/routes/auth.routes';
 import { NotFoundError } from '@/errors/http-errors';
 import { errorHandler } from '@/errors/error-handler';

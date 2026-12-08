@@ -1,5 +1,6 @@
-import * as workspaceRepository from "@/modules/workspace/workspace.repository";
+import * as workspaceRepository from "@/modules/workspace/repositories/workspace.repository";
 import type { UpdateWorkspaceInput } from "@repo/shared";
+import { NotFoundError } from "@/errors/http-errors";
 
 export async function getWorkspacesByUserId(
   userId: string,
@@ -14,6 +15,20 @@ export async function getWorkspacesByUserId(
 
   return workspaces;
 }
+
+export async function getWorkspaceById(workspaceId: string, userId: string) {
+  const workspace = await workspaceRepository.getWorkspaceById(
+    workspaceId,
+    userId,
+  );
+
+  if (!workspace) {
+    throw new NotFoundError("Workspace not found", "WORKSPACE_NOT_FOUND");
+  }
+
+  return workspace;
+}
+
 export async function createWorkspace(
   ownerId: string,
   name: string,
