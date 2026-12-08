@@ -26,7 +26,14 @@ function memberInitials(name: string): string {
 }
 
 function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
-  const { id, name, description, taskCount, progressPercentage, members } = workspace
+  const {
+    id,
+    name,
+    description,
+    taskCount = 0,
+    progressPercentage = 0,
+    members = [],
+  } = workspace
 
   return (
     <li className="min-w-0">
