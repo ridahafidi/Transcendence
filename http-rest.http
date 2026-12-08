@@ -1,0 +1,10 @@
+### Delete workspace
+PATCH http://localhost:3000/api/v1/workspaces/1
+Accept: application/json
+Content-Type: application/json
+Cookie: connect.sid=s%3Axyn5JrMLCg4Gi87Q_EbdqILB-MiPnTtQ.oWpvMMNxXZ%2BybB6WBSrDgETwSN2w8IHvCqiFo60yA4w; access_token=eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIiwiaXNzIjoiTmV4YSIsImF1ZCI6Ik5leGEtYXBpIiwiaWF0IjoxNzk2NjI0OTIzLCJleHAiOjE3OTY2MjU4MjN9.ZBnQ0wkLKUDTQbwr-PXIxdcjbRYvfta-PhesslGIRL4StHZCSghV49P__g-NIds5eWJyjm_WFQhj8SpNsap_ftEN3OJHBSY1LET_Z_VBMIcEzNg8zQanwQjEecnhha2HKS6hHZaaxw9Kx0zoSp777p2FNeP90LnaCXZbwMNfCtUVvArHS672N1AnUKlCYD8LrUjaG3P1gh6YHAxYkQqDzq-HW6rUg1GzfRfvyOKkBBysTYne3da86xV8lBBDmpjhyMKhw9NVST7FFgKfzkLHLJL0ydctmmSa7FioL60ZQQAFE9njAPfsgXByx90KLiPS4RQGDsZ-D22OWW-TuDYMxQ
+
+{
+	"name": "name of workspace 1",
+	"description": "desc of workspace 1",
+}

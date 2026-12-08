@@ -6,10 +6,19 @@ import type {
   WorkspaceItem,
 } from '../types/workspace.types'
 
-type RawWorkspacePayload = WorkspaceItem | { workspace: WorkspaceItem }
-type RawWorkspacesPayload = WorkspaceItem[] | GetWorkspacesResponse
+type RawWorkspacePayload =
+  | WorkspaceItem
+  | { workspace: WorkspaceItem }
+  | { data: WorkspaceItem | { workspace: WorkspaceItem } }
+type RawWorkspaceListResult = WorkspaceItem[] | (GetWorkspacesResponse & {
+  pagination?: Pick<GetWorkspacesResponse, 'page' | 'limit' | 'total' | 'totalPages'>
+})
+type RawWorkspacesPayload = RawWorkspaceListResult | { data: RawWorkspaceListResult }
 
 function unwrapWorkspace(data: RawWorkspacePayload): WorkspaceItem {
+  if ('data' in data) {
+    return unwrapWorkspace(data.data)
+  }
   if ('workspace' in data) {
     return data.workspace
   }
@@ -25,16 +34,17 @@ export const workspacesApi = {
     if (params.search) query.search = params.search
     if (params.filter && params.filter !== 'all') query.filter = params.filter
 
-    const { data } = await api.get<RawWorkspacesPayload>('/workspaces', { params: query })
-    if (Array.isArray(data)) {
-      return { workspaces: data }
+    const { data: response } = await api.get<RawWorkspacesPayload>('/workspaces', { params: query })
+    const result = 'data' in response ? response.data : response
+    if (Array.isArray(result)) {
+      return { workspaces: result }
     }
     return {
-      workspaces: Array.isArray(data.workspaces) ? data.workspaces : [],
-      total: data.total,
-      page: data.page,
-      limit: data.limit,
-      totalPages: data.totalPages,
+      workspaces: Array.isArray(result.workspaces) ? result.workspaces : [],
+      total: result.total ?? result.pagination?.total,
+      page: result.page ?? result.pagination?.page,
+      limit: result.limit ?? result.pagination?.limit,
+      totalPages: result.totalPages ?? result.pagination?.totalPages,
     }
   },
 

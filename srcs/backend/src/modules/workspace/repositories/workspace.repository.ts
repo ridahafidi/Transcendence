@@ -84,6 +84,51 @@ export async function getWorkspacesByUserId(
     },
   };
 }
+
+export async function getWorkspaceById(workspaceId: string, userId: string) {
+  const result = await pool.query(
+    `
+    SELECT
+      w.id::TEXT AS id,
+      w.name,
+      w.description,
+      COALESCE(t.task_count, 0)::INT AS "taskCount",
+      CASE
+        WHEN COALESCE(t.task_count, 0) = 0 THEN 0
+        ELSE ROUND(t.done_count * 100.0 / t.task_count)::INT
+      END AS "progressPercentage",
+      COALESCE(m.members, '[]'::JSON) AS members
+    FROM workspaces w
+    JOIN workspace_members wm
+      ON wm.workspace_id = w.id
+    LEFT JOIN LATERAL (
+      SELECT
+        COUNT(*) AS task_count,
+        COUNT(*) FILTER (WHERE status = 'DONE') AS done_count
+      FROM tasks
+      WHERE workspace_id = w.id
+    ) t ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT JSON_AGG(
+        JSON_BUILD_OBJECT(
+          'id', u.id::TEXT,
+          'name', COALESCE(u.display_name, u.username),
+          'badgeColor', u.badge_color
+        )
+        ORDER BY wm2.joined_at
+      ) AS members
+      FROM workspace_members wm2
+      JOIN users u ON u.id = wm2.user_id
+      WHERE wm2.workspace_id = w.id
+    ) m ON TRUE
+    WHERE w.id = $1 AND wm.user_id = $2
+    `,
+    [workspaceId, userId],
+  );
+
+  return result.rows[0] ?? null;
+}
+
 export async function createWorkspace(
   ownerId: string,
   name: string,
