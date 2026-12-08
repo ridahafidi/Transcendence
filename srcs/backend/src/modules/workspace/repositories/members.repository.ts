@@ -1,5 +1,5 @@
 import { pool } from "@/config/database";
-import type { AddMemberInput } from "@repo/shared";
+import type { AddMemberInput, UpdateMemberRoleInput } from "@repo/shared";
 
 export interface WorkspaceMember {
   id: string;
@@ -91,6 +91,7 @@ export async function findUserByUsername(
 
   return result.rows[0] ?? null;
 }
+
 export async function addMember(
   workspaceId: string,
   targetUserId: string,
@@ -113,4 +114,74 @@ export async function addMember(
   );
 
   return result.rows[0] ?? null;
+}
+
+export async function updateMemberRole(
+  workspaceId: string,
+  requesterId: string,
+  targetUserId: string,
+  role: UpdateMemberRoleInput["role"],
+) {
+  const result = await pool.query(
+    `
+    UPDATE workspace_members AS target
+    SET role = $4
+    WHERE target.workspace_id = $1
+      AND target.user_id = $3
+      AND target.role != 'OWNER'
+      AND EXISTS (
+        SELECT 1
+        FROM workspace_members AS requester
+        WHERE requester.workspace_id = $1
+          AND requester.user_id = $2
+          AND requester.role = 'OWNER'
+      )
+    RETURNING
+      target.user_id::TEXT AS "userId",
+      target.role;
+    `,
+    [workspaceId, requesterId, targetUserId, role],
+  );
+
+  return result.rows[0] ?? null;
+}
+
+export async function removeMember(
+  workspaceId: string,
+  requesterId: string,
+  targetUserId: string,
+): Promise<boolean> {
+  const result = await pool.query(
+    `
+    WITH removed_member AS (
+        DELETE FROM workspace_members AS target
+        USING workspace_members AS requester
+        WHERE target.workspace_id = $1
+          AND target.user_id = $3
+          AND requester.workspace_id = $1
+          AND requester.user_id = $2
+          AND target.role != 'OWNER'
+          AND (
+            requester.role = 'OWNER'
+            OR (
+              requester.role = 'MODERATOR'
+              AND target.role = 'MEMBER'
+            )
+          )
+        RETURNING target.workspace_id, target.user_id
+    ),
+    unassigned_tasks AS (
+        UPDATE tasks AS t
+        SET assignee_id = NULL,
+            updated_at = NOW()
+        FROM removed_member AS rm
+        WHERE t.workspace_id = rm.workspace_id
+          AND t.assignee_id = rm.user_id
+    )
+    SELECT user_id FROM removed_member;
+    `,
+    [workspaceId, requesterId, targetUserId],
+  );
+
+  return result.rowCount === 1;
 }

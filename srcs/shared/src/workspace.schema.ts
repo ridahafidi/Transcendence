@@ -10,7 +10,7 @@ export const workspaceSchema = z.object({
     })
     .trim()
     .min(2, "Name must contain at least 2 characters.")
-    .max(150, "Name must not exceed 255 characters."),
+    .max(150, "Name must not exceed 155 characters."),
 
   description: z
     .string()
