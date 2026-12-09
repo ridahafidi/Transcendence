@@ -56,7 +56,7 @@ export async function updateAdminUserService(input: UpdateAdminUserInput) {
     const existingUser = await getUserById(input.id);
 
     if (!existingUser) {
-    throw new AppError('User not found.', 404, 'USER_NOT_FOUND');
+      throw new AppError('User not found.', 404, 'USER_NOT_FOUND');
     }
     
     if (updates.username !== undefined) {

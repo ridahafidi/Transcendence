@@ -11,10 +11,19 @@ export default defineConfig({
   ],
 
   resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: { 
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
   },
 
   server: {
     allowedHosts: true,
+    proxy: {
+      '/api': {
+        target:
+        'http://localhost:3000',
+        changeOrigin: true,
+      },
+    },
   },
 })

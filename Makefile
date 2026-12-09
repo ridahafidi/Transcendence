@@ -3,8 +3,11 @@ all: up
 up:
 	docker compose up -d --build
 
-clean:
+down:
 	docker compose down
+
+clean:
+	docker compose down -v
 
 fclean: clean
 	docker system prune -a --volumes

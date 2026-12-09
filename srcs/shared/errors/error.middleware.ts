@@ -17,6 +17,14 @@ export function handleError(
             });
             return;
         }
+    }
+
+    const statusCode = err instanceof AppError ? err.statusCode : 500;
+    const message = err instanceof AppError ? err.message : 'Internal Server Error';
+
+    if (statusCode === 500) {
+        console.error('Internal Server Error:', err);
+    }
 
         res.status(err.statusCode).json({
             message: err.message
