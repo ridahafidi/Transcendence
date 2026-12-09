@@ -7,16 +7,29 @@ import { NotFoundError } from '@/errors/http-errors';
 import { errorHandler } from '@/errors/error-handler';
 import { sessionMiddleware } from '@/config/session';
 import cookieParser from 'cookie-parser';
-// import userRouter from "@/modules/users/routes/user.routes";
+import express, { type Express, type Request, type Response } from 'express';
+import { pool } from '@/config/database';
+import { authenticate } from '@/modules/auth/middlewares/authenticate';
+import userRoutes from '@/modules/users/routes/user.routes';
+import { handleError } from '@repo/shared/errors/error.middleware';
+import { notFound } from '@repo/shared/errors/not-found.middleware';
+import { AppError } from '@repo/shared/errors/app-error';
+import friendshipRoutes from '@/modules/friendships/routes/friendship.routes';
+import adminRoutes from '@/modules/admin/routes/admin-user.routes';
+
 
 const app: Express = express();
 app.use(sessionMiddleware);
 app.use(express.json());
 app.use(cookieParser());
+
 app.use('/api/v1/auth', authRoutes);
-// app.use('/api/v1', userRouter);
+
+app.use('/api/v1', userRoutes);
+
 app.use('/api/v1/friendships', friendshipRoutes);
 
+app.use('/api/v1/admin', adminRoutes);
 
 app.use('/api/v1/workspaces', workspaceRoutes);
 
