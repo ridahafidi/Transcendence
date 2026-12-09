@@ -67,23 +67,16 @@ File:
 
 The middleware performs three checks.
 
-### Check 1 — Authentication
+### Check 1 — Authentication context
 
-```ts
-if (!req.user || !req.user.id) {
-    res.status(401).json({
-        message: 'Authentication required.'
-    });
-    return;
-}
-```
-
-If the request does not contain an authenticated user ID, access is rejected.
+The admin router applies the `authenticate` middleware before `requireAdmin`,
+so requests reaching this middleware already have an authenticated user ID on
+`req.user`.
 
 ### Check 2 — User Existence
 
 ```ts
-const userData = await getCurrentUser(req.user.id);
+const userData = await getCurrentUser(req.user!.id);
 
 if (!userData) {
     res.status(401).json({

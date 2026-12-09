@@ -3,12 +3,7 @@ import { getUserFriends } from '@/modules/friendships/services/friendship.servic
 
 export async function getFriendsController(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-        const userId = req.user?.id;
-
-        if (!userId) {
-            res.status(401).json({ message: 'Authentication required.' });
-            return;
-        }
+        const userId = req.user!.id;
 
         const friends = await getUserFriends(userId);
         res.status(200).json({ friends });

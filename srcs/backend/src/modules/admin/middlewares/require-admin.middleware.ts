@@ -3,11 +3,7 @@ import {getCurrentUser} from '@/modules/users/services/user.service';
 export async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
 
-        if(!req.user || !req.user.id) {
-            res.status(401).json({ message: 'Authentication required.' });
-            return;
-        }
-        const userData = await getCurrentUser(req.user.id);
+        const userData = await getCurrentUser(req.user!.id);
         if (!userData) {
             res.status(401).json({ message: 'Authentication required.' });
             return;

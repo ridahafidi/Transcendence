@@ -4,12 +4,7 @@ import {createApikeyService, listApiKeysService, revokeApiKeyService} from '@/mo
 export async function createApiKeyController(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
         const { name } = req.body;
-        const userId = req.user?.id;
-
-        if (!userId) {
-            res.status(401).json({ message: 'Unauthorized' });
-            return;
-        }
+        const userId = req.user!.id;
 
         if (typeof name !== 'string' || !name.trim()) {
             res.status(400).json({ message: 'API key name is required.' });
@@ -29,12 +24,7 @@ export async function createApiKeyController(req: Request, res: Response, next: 
 
 export async function listApiKeysController(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-        const userId = req.user?.id;
-
-        if (!userId) {
-            res.status(401).json({ message: 'Unauthorized' });
-            return;
-        }
+        const userId = req.user!.id;
 
         const apiKeys = await listApiKeysService(userId);
 
@@ -50,12 +40,7 @@ export async function listApiKeysController(req: Request, res: Response, next: N
 export async function revokeApiKeyController(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
         const { apiKeyId } = req.params;
-        const userId = req.user?.id;
-
-        if (!userId) {
-            res.status(401).json({ message: 'Unauthorized' });
-            return;
-        }
+        const userId = req.user!.id;
 
         if (typeof apiKeyId !== 'string' || !/^[1-9]\d*$/.test(apiKeyId)) {
             res.status(400).json({ message: 'Invalid API key ID.' });
