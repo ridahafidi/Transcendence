@@ -21,7 +21,7 @@ services:
       dockerfile: backend/Dockerfile
     volumes:
       - ./srcs/backend:/app
-      - ./srcs/shared:/shared
+      - ./srcs/shared:/app/shared
       - /app/node_modules
     env_file: 
       - .env

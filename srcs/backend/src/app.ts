@@ -16,7 +16,8 @@ import { notFound } from '@repo/shared/errors/not-found.middleware';
 import { AppError } from '@repo/shared/errors/app-error';
 import friendshipRoutes from '@/modules/friendships/routes/friendship.routes';
 import adminRoutes from '@/modules/admin/routes/admin-user.routes';
-
+import apiKeyRoutes from '@/modules/api-keys/routes/api-key.routes';
+import publicApiRoutes from '@/modules/api-keys/routes/public-api.routes';
 
 const app: Express = express();
 app.use(sessionMiddleware);
@@ -30,6 +31,10 @@ app.use('/api/v1', userRoutes);
 app.use('/api/v1/friendships', friendshipRoutes);
 
 app.use('/api/v1/admin', adminRoutes);
+
+app.use('/api/v1/api-keys', apiKeyRoutes);
+
+app.use('/api/public/v1', publicApiRoutes);
 
 app.use('/api/v1/workspaces', workspaceRoutes);
 

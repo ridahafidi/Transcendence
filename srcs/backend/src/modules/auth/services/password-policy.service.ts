@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { AppError } from '@repo/shared/errors/app-error';
 
 const HIBP_RANGE_URL = 'https://api.pwnedpasswords.com/range/';
 const HIBP_TIMEOUT_MS = 5000;
@@ -23,7 +24,9 @@ export async function isPasswordCompromised(password: string): Promise<boolean> 
     });
 
     if (!response.ok) {
-        throw new Error('PASSWORD_BREACH_CHECK_UNAVAILABLE');
+       throw new AppError('Password security verification is temporarily unavailable. Please try again later.', 503,
+        'PASSWORD_BREACH_CHECK_UNAVAILABLE'
+        );
     }
 
     const results = await response.text();

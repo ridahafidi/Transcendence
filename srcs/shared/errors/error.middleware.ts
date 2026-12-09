@@ -1,38 +1,21 @@
 import type { Request, Response, NextFunction } from 'express';
 import { AppError } from './app-error.ts';
 
-export function handleError(err: unknown, req: Request, res: Response, next: NextFunction) {
-    if (err instanceof Error) {
-        switch (err.message) {
-            case 'PASSWORD_COMPROMISED':
-                res.status(400).json({
-                    message: 'Password is compromised. Please choose another password.'
-                });
-                return;
-
-            case 'NO_FIELDS_TO_UPDATE':
-                res.status(400).json({
-                    message: 'At least one field must be provided.'
-                });
-                return;
-
-            case 'INVALID_USERNAME':
-                res.status(400).json({
-                    message: 'Username cannot be empty.'
-                });
-                return;
-
-            case 'INVALID_EMAIL':
-                res.status(400).json({
-                    message: 'Email cannot be empty.'
-                });
-                return;
-
-            case 'USERNAME_OR_EMAIL_ALREADY_EXISTS':
-                res.status(409).json({
-                    message: 'Username or email already exists.'
-                });
-                return;
+export function handleError(
+    err: unknown,
+    _req: Request,
+    res: Response,
+    _next: NextFunction
+): void {
+    if (err instanceof AppError) {
+        if (err.code) {
+            res.status(err.statusCode).json({
+                error: {
+                    code: err.code,
+                    message: err.message
+                }
+            });
+            return;
         }
     }
 
@@ -43,5 +26,15 @@ export function handleError(err: unknown, req: Request, res: Response, next: Nex
         console.error('Internal Server Error:', err);
     }
 
-    res.status(statusCode).json({ message });
+        res.status(err.statusCode).json({
+            message: err.message
+        });
+        return;
+    }
+
+    console.error('Internal Server Error:', err);
+
+    res.status(500).json({
+        message: 'Internal Server Error'
+    });
 }

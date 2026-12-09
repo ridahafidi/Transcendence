@@ -2,7 +2,7 @@
 #!/bin/bash
 set -euo pipefail
 
-BASE_URL="http://localhost:8080"
+BASE_URL="http://host.docker.internal:8080"
 API="$BASE_URL/api/v1"
 
 TMP_DIR=$(mktemp -d)

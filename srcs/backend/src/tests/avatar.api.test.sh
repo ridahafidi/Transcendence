@@ -3,21 +3,78 @@
 
 set -eu
 
-BASE_URL="http://localhost:3000/api/v1"
-COOKIE_FILE="./cookies.txt"
+BASE_URL="${BASE_URL:-http://localhost:3000/api/v1}"
+TEST_DIR="/tmp/avatar-api-test"
+COOKIE_FILE="$TEST_DIR/cookies.txt"
 
-mkdir -p /tmp/avatar-api-test
+EMAIL="${AVATAR_TEST_EMAIL:-avatar_test@example.com}"
+PASSWORD="${AVATAR_TEST_PASSWORD:-}"
+
+PASS_COUNT=0
+
+
+PASS_COUNT=0
 
 echo "================================"
 echo " AVATAR HTTP API TESTS"
 echo "================================"
 
-if [ ! -f "$COOKIE_FILE" ]; then
-    echo "[FAIL] cookies.txt not found. Log in first and save your cookies."
+# Validate configuration.
+if [ -z "$PASSWORD" ]; then
+    echo "[FAIL] AVATAR_TEST_PASSWORD is required."
     exit 1
 fi
 
-# Generate two genuine PNG images.
+for command in curl node cmp; do
+    if ! command -v "$command" >/dev/null 2>&1; then
+        echo "[FAIL] Required command not found: $command"
+        exit 1
+    fi
+done
+
+mkdir -p "$TEST_DIR"
+
+cleanup() {
+    rm -rf "$TEST_DIR"
+}
+
+trap cleanup EXIT HUP INT TERM
+
+pass() {
+    echo "[PASS] $1"
+    PASS_COUNT=$((PASS_COUNT + 1))
+}
+
+fail() {
+    echo "[FAIL] $1"
+    exit 1
+}
+
+# --------------------------------------------------
+# 1. Authenticate
+# --------------------------------------------------
+
+LOGIN_STATUS=$(curl -sS \
+    -o "$TEST_DIR/login.json" \
+    -w "%{http_code}" \
+    -c "$COOKIE_FILE" \
+    -H "Content-Type: application/json" \
+    -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" \
+    "$BASE_URL/auth/login") || fail "Login request failed"
+
+if [ "$LOGIN_STATUS" != "200" ]; then
+    cat "$TEST_DIR/login.json"
+    fail "Login returned HTTP $LOGIN_STATUS"
+fi
+
+[ -s "$COOKIE_FILE" ] || fail "Login did not produce a cookie file"
+
+pass "Login and save authentication cookies"
+
+# --------------------------------------------------
+# 2. Generate genuine PNG images
+# --------------------------------------------------
+
 node --input-type=module <<'NODE'
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -27,6 +84,7 @@ function crc32(buffer) {
 
     for (const byte of buffer) {
         crc ^= byte;
+
         for (let i = 0; i < 8; i++) {
             crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
         }
@@ -56,23 +114,18 @@ function createPNG(filePath, pixels) {
     header.writeUInt32BE(2, 4);
     header[8] = 8;
     header[9] = 6;
-    header[10] = 0;
-    header[11] = 0;
-    header[12] = 0;
 
     const imageData = Buffer.concat([
         Buffer.from([0, ...pixels.slice(0, 8)]),
         Buffer.from([0, ...pixels.slice(8, 16)])
     ]);
 
-    const png = Buffer.concat([
+    writeFileSync(filePath, Buffer.concat([
         signature,
         chunk('IHDR', header),
         chunk('IDAT', deflateSync(imageData)),
         chunk('IEND', Buffer.alloc(0))
-    ]);
-
-    writeFileSync(filePath, png);
+    ]));
 }
 
 createPNG('/tmp/avatar-api-test/first.png', [
@@ -85,92 +138,123 @@ createPNG('/tmp/avatar-api-test/second.png', [
     255, 0, 255, 255, 0, 255, 255, 255
 ]);
 
-console.log('[PASS] Generated two valid PNG images');
+console.log('Generated two PNG images');
 NODE
 
-# Upload first avatar.
-STATUS=$(curl -sS -o /tmp/avatar-api-test/upload1.json \
+pass "Generate two PNG images"
+
+# --------------------------------------------------
+# 3. Upload first avatar
+# --------------------------------------------------
+
+STATUS=$(curl -sS \
+    -o "$TEST_DIR/upload1.json" \
     -w "%{http_code}" \
     -b "$COOKIE_FILE" \
-    -F "avatar=@/tmp/avatar-api-test/first.png;type=image/png" \
-    "$BASE_URL/me/avatar")
+    -F "avatar=@$TEST_DIR/first.png;type=image/png" \
+    "$BASE_URL/me/avatar") || fail "First upload request failed"
 
-[ "$STATUS" = "201" ] || {
-    cat /tmp/avatar-api-test/upload1.json
-    echo "[FAIL] First upload: HTTP $STATUS"
-    exit 1
-}
-echo "[PASS] Upload first avatar"
+if [ "$STATUS" != "201" ]; then
+    cat "$TEST_DIR/upload1.json"
+    fail "First upload returned HTTP $STATUS"
+fi
 
-# Retrieve first avatar.
-STATUS=$(curl -sS -o /tmp/avatar-api-test/retrieved1.png \
+pass "Upload first avatar"
+
+# --------------------------------------------------
+# 4. Retrieve and compare first avatar
+# --------------------------------------------------
+
+STATUS=$(curl -sS \
+    -o "$TEST_DIR/retrieved1.png" \
     -w "%{http_code}" \
     -b "$COOKIE_FILE" \
-    "$BASE_URL/me/avatar")
+    "$BASE_URL/me/avatar") || fail "First retrieval request failed"
 
-[ "$STATUS" = "200" ] || {
-    echo "[FAIL] First retrieval: HTTP $STATUS"
-    exit 1
-}
+[ "$STATUS" = "200" ] || fail "First retrieval returned HTTP $STATUS"
 
-cmp -s /tmp/avatar-api-test/first.png /tmp/avatar-api-test/retrieved1.png
-echo "[PASS] Retrieve and compare first avatar"
+cmp -s "$TEST_DIR/first.png" "$TEST_DIR/retrieved1.png" \
+    || fail "Retrieved first avatar does not match uploaded image"
 
-# Upload replacement.
-STATUS=$(curl -sS -o /tmp/avatar-api-test/upload2.json \
+pass "Retrieve and compare first avatar"
+
+# --------------------------------------------------
+# 5. Replace avatar
+# --------------------------------------------------
+
+STATUS=$(curl -sS \
+    -o "$TEST_DIR/upload2.json" \
     -w "%{http_code}" \
     -b "$COOKIE_FILE" \
-    -F "avatar=@/tmp/avatar-api-test/second.png;type=image/png" \
-    "$BASE_URL/me/avatar")
+    -F "avatar=@$TEST_DIR/second.png;type=image/png" \
+    "$BASE_URL/me/avatar") || fail "Replacement upload request failed"
 
-[ "$STATUS" = "201" ] || {
-    cat /tmp/avatar-api-test/upload2.json
-    echo "[FAIL] Replacement upload: HTTP $STATUS"
-    exit 1
-}
-echo "[PASS] Replace avatar"
+if [ "$STATUS" != "201" ]; then
+    cat "$TEST_DIR/upload2.json"
+    fail "Replacement upload returned HTTP $STATUS"
+fi
 
-# Retrieve replacement.
-STATUS=$(curl -sS -o /tmp/avatar-api-test/retrieved2.png \
+pass "Replace avatar"
+
+# --------------------------------------------------
+# 6. Retrieve and compare replacement
+# --------------------------------------------------
+
+STATUS=$(curl -sS \
+    -o "$TEST_DIR/retrieved2.png" \
     -w "%{http_code}" \
     -b "$COOKIE_FILE" \
-    "$BASE_URL/me/avatar")
+    "$BASE_URL/me/avatar") || fail "Replacement retrieval request failed"
 
-[ "$STATUS" = "200" ] || {
-    echo "[FAIL] Replacement retrieval: HTTP $STATUS"
-    exit 1
-}
+[ "$STATUS" = "200" ] || fail "Replacement retrieval returned HTTP $STATUS"
 
-cmp -s /tmp/avatar-api-test/second.png /tmp/avatar-api-test/retrieved2.png
-echo "[PASS] Retrieve and compare replacement avatar"
+cmp -s "$TEST_DIR/second.png" "$TEST_DIR/retrieved2.png" \
+    || fail "Retrieved replacement does not match uploaded image"
 
-# Delete avatar.
-STATUS=$(curl -sS -o /tmp/avatar-api-test/delete.json \
+pass "Retrieve and compare replacement avatar"
+
+# --------------------------------------------------
+# 7. Delete avatar
+# --------------------------------------------------
+
+STATUS=$(curl -sS \
+    -o "$TEST_DIR/delete.json" \
     -w "%{http_code}" \
     -b "$COOKIE_FILE" \
     -X DELETE \
-    "$BASE_URL/me/avatar")
+    "$BASE_URL/me/avatar") || fail "Delete request failed"
 
-[ "$STATUS" = "200" ] || {
-    cat /tmp/avatar-api-test/delete.json
-    echo "[FAIL] Delete avatar: HTTP $STATUS"
-    exit 1
-}
-echo "[PASS] Delete avatar"
+if [ "$STATUS" != "200" ]; then
+    cat "$TEST_DIR/delete.json"
+    fail "Delete returned HTTP $STATUS"
+fi
 
-# Verify avatar no longer exists.
-STATUS=$(curl -sS -o /tmp/avatar-api-test/after-delete.json \
+pass "Delete avatar"
+
+# --------------------------------------------------
+# 8. Verify deleted avatar returns 404
+# --------------------------------------------------
+
+STATUS=$(curl -sS \
+    -o "$TEST_DIR/after-delete.json" \
     -w "%{http_code}" \
     -b "$COOKIE_FILE" \
-    "$BASE_URL/me/avatar")
+    "$BASE_URL/me/avatar") || fail "Final retrieval request failed"
 
-[ "$STATUS" = "404" ] || {
-    echo "[FAIL] Expected 404 after deletion, received HTTP $STATUS"
-    exit 1
-}
-echo "[PASS] Verify deleted avatar returns 404"
+if [ "$STATUS" != "404" ]; then
+    cat "$TEST_DIR/after-delete.json"
+    fail "Expected HTTP 404 after deletion, received HTTP $STATUS"
+fi
+
+pass "Deleted avatar returns HTTP 404"
+
+# --------------------------------------------------
+# Summary
+# --------------------------------------------------
 
 echo ""
 echo "================================"
-echo " ALL AVATAR API TESTS PASSED"
+echo " AVATAR API TESTS PASSED"
+echo " Passed: $PASS_COUNT"
+echo " Failed: 0"
 echo "================================"
