@@ -8,17 +8,12 @@ import { deleteFile } from '@/modules/files/services/local-storage.service';
 
 export async function uploadAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-        if (!req.user) {
-            res.status(401).json({ message: 'Unauthorized.' });
-            return;
-        }
-
         if (!req.file) {
             res.status(400).json({ message: 'Avatar file is required.' });
             return;
         }
 
-        const avatar = await uploadAvatarService(req.user.id, req.file.filename);
+        const avatar = await uploadAvatarService(req.user!.id, req.file.filename);
 
         await deleteFile(req.file.filename);
 
@@ -41,12 +36,7 @@ export async function uploadAvatar(req: Request, res: Response, next: NextFuncti
 
 export async function getAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-        if (!req.user) {
-            res.status(401).json({ message: 'Unauthorized.' });
-            return;
-        }
-
-        const avatar = await getAvatarService(req.user.id);
+        const avatar = await getAvatarService(req.user!.id);
 
         if (!avatar) {
             res.status(404).json({ message: 'Avatar not found.' });
@@ -64,12 +54,7 @@ export async function getAvatar(req: Request, res: Response, next: NextFunction)
 
 export async function deleteAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-        if (!req.user) {
-            res.status(401).json({ message: 'Unauthorized.' });
-            return;
-        }
-
-        const deleted = await deleteAvatarService(req.user.id);
+        const deleted = await deleteAvatarService(req.user!.id);
 
         if (!deleted) {
             res.status(404).json({ message: 'Avatar not found.' });

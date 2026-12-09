@@ -4,13 +4,8 @@ import type { CreateFriendshipData } from '@/modules/friendships/repositories/fr
 
 export async function sendFriendRequestController(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-        const senderId = req.user?.id;
+        const senderId = req.user!.id;
         const { receiverId } = req.body;
-
-        if (!senderId) {
-            res.status(401).json({ message: 'Authentication required.' });
-            return;
-        }
 
         if (!receiverId) {
             res.status(400).json({ message: 'Receiver ID is required.' });

@@ -6,12 +6,7 @@ import type { UpdateUserProfileData } from '@/modules/users/repositories/user.re
 
 export async function updateMe(req: Request, res: Response): Promise<void> {
     try {
-        const userId = req.user?.id;
-        
-        if (!userId) {
-            res.status(401).json({ message: 'Authentication required.' });
-            return;
-        }
+        const userId = req.user!.id;
         const input: ProfileUpdateInput = req.body;
         
         const data: UpdateUserProfileData = {

@@ -4,7 +4,7 @@ import { deactivateUserService } from '@/modules/admin/services/admin-user.servi
 export async function deactivateAdminUserController(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
         const userId = req.params.id;
-        const adminId = req.user?.id;
+        const adminId = req.user!.id;
 
         if (!userId) {
             res.status(400).json({ message: 'User ID is required.' });
@@ -13,15 +13,6 @@ export async function deactivateAdminUserController(req: Request, res: Response,
 
         if (typeof userId !== 'string') {
             res.status(400).json({ message: 'User ID must be a string.' });
-            return;
-        }
-
-        if (!adminId) {
-            res.status(400).json({ message: 'Admin ID is required.' });
-            return;
-        }
-        if (typeof adminId !== 'string') {
-            res.status(401).json({ message: 'Admin ID must be a string.' });
             return;
         }
 
