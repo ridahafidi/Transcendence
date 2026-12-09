@@ -59,13 +59,13 @@ CREATE TABLE tasks (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE task_comments (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-    author_id BIGINT NOT NULL REFERENCES users(id),
-    content TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+-- CREATE TABLE task_comments (
+--     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+--     task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+--     author_id BIGINT NOT NULL REFERENCES users(id),
+--     content TEXT NOT NULL,
+--     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+-- );
 
 CREATE TABLE conversations (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -162,8 +162,8 @@ CREATE INDEX idx_tasks_workspace_status
 CREATE INDEX idx_tasks_assignee_id
     ON tasks(assignee_id);
 
-CREATE INDEX idx_task_comments_task_id
-    ON task_comments(task_id);
+-- CREATE INDEX idx_task_comments_task_id
+--     ON task_comments(task_id);
 
 CREATE INDEX idx_conversations_workspace_id
     ON conversations(workspace_id);
