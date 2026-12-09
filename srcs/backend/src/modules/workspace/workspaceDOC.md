@@ -1,7 +1,8 @@
 # Workspace Backend Documentation
 
-This document describes the workspace-level API. Workspace member endpoints
-are documented separately in `membersDOC.md`.
+This document describes the workspace-level API. Workspace member and task
+endpoints are documented separately in `membersDOC.md` and
+`../task/taskDOC.md`.
 
 ## 1. Base URL and Module Location
 

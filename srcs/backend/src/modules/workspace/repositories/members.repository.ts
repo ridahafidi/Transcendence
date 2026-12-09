@@ -173,7 +173,8 @@ export async function removeMember(
     unassigned_tasks AS (
         UPDATE tasks AS t
         SET assignee_id = NULL,
-            updated_at = NOW()
+          updated_at = NOW(),
+          version = t.version + 1
         FROM removed_member AS rm
         WHERE t.workspace_id = rm.workspace_id
           AND t.assignee_id = rm.user_id
