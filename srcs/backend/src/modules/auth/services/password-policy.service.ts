@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { AppError } from '@repo/shared/errors/app-error';
+import { AppError } from '@/errors/app-error';
 
 const HIBP_RANGE_URL = 'https://api.pwnedpasswords.com/range/';
 const HIBP_TIMEOUT_MS = 5000;

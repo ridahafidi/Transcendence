@@ -3,7 +3,7 @@ import { revokeAllUserRefreshTokens } from "@/modules/auth/repositories/refresh-
 import { findUserCredentialsById, updateUserEmail, updateUserPassword } from "../repositories/user.repository";
 import { verifyPassword, hashPassword } from "@/modules/auth/services/password.service";
 import { isPasswordCompromised } from "@/modules/auth/services/password-policy.service";
-import { AppError } from '@repo/shared/errors/app-error';
+import { AppError } from '@/errors/app-error';
 
 export async function changeUserPassword(id: string, input: { currentPassword: string; newPassword: string }): Promise<boolean> {
 

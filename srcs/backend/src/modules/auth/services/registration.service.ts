@@ -1,7 +1,7 @@
 import { createUser, findUserByUsernameOrEmail } from '@/modules/auth/repositories/user.repository';
 import { hashPassword } from '@/modules/auth/services/password.service';
 import { isPasswordCompromised } from '@/modules/auth/services/password-policy.service';
-import { AppError } from '@repo/shared/errors/app-error';
+import { AppError } from '@/errors/app-error';
 
 export interface RegisterInput {
     username: string;

@@ -10,7 +10,7 @@ import {
 } from '@/modules/files/repositories/file.repository';
 import { pool } from '@/config/database';
 
-import { AppError } from '@repo/shared/errors/app-error';
+import { AppError } from '@/errors/app-error';
 
 function isValidImage(buffer: Buffer, extension: string): boolean {
     if (extension === 'png') {

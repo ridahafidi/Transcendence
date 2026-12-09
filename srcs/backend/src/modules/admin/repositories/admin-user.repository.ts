@@ -1,6 +1,6 @@
 import { pool } from '@/config/database';
 import { findUserByUsernameOrEmail, createUser, type CreateUserInput } from '@/modules/auth/repositories/user.repository';
-import { AppError } from '@repo/shared/errors/app-error';
+import { AppError } from '@/errors/app-error';
 
 export interface UserData {
     id: string;
