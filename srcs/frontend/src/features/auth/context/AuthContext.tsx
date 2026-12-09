@@ -41,12 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return res.user;
     }, []);
     const logout = useCallback(async () => {
-        try {
-            await authApi.logout();
-        }
-        finally {
-            setUser(null);
-        }
+        await authApi.logout();
+        setUser(null);
     }, []);
     return (
         <AuthContext.Provider value={{ user, isLoading, login, register, logout, refreshUser }}>

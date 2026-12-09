@@ -38,27 +38,10 @@ export interface UserProfile {
     created_at: Date;
     is_active: boolean;
     badge_color: string;
+    bio: string | null;
+    avatar_file_id: string | null;
 }
 
-export async function findUserById(id: string): Promise<UserProfile | null> {
-    const result = await pool.query<UserProfile>(
-        `SELECT
-            id,
-            username,
-            email,
-            display_name,
-            global_role,
-            created_at,
-            is_active,
-            badge_color
-         FROM users
-         WHERE id = $1
-         LIMIT 1`,
-        [id]
-    );
-
-    return result.rows[0] ?? null;
-}
 
 export async function findUserByLogin(identifier: string): Promise<LoginUser | null> {
     const result = await pool.query<LoginUser>(
