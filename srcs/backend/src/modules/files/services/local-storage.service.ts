@@ -2,7 +2,7 @@ import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileReadSchema, fileUploadSchema, extensionSchema } from '@repo/shared';
-import { AppError } from '@repo/shared/errors/app-error';
+import { AppError } from '@/errors/app-error';
 
 const STORAGE_PATH: string = process.env.LOCAL_STORAGE_PATH ?? '';
 

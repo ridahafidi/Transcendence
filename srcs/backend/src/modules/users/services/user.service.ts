@@ -1,6 +1,6 @@
 import { findUserById, updateUserProfile } from '@/modules/users/repositories/user.repository';
 import type { UpdateUserProfileData, UserProfile } from '@/modules/users/repositories/user.repository';
-import { AppError } from '@repo/shared/errors/app-error';
+import { AppError } from '@/errors/app-error';
 
 export async function getCurrentUser(userId: string): Promise<UserProfile | null> {
     const user = await findUserById(userId);

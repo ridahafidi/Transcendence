@@ -2,7 +2,7 @@ import {getAllUsers, getUserById, updateAdminUser, deactivateUser, countActiveAd
 import type {Users, UserRetrievalResult, UpdateAdminUserInput} from '@/modules/admin/repositories/admin-user.repository';
 import {registerUser} from '@/modules/auth/services/registration.service';
 import type {CreatedUser} from '@/modules/auth/repositories/user.repository';
-import {AppError} from '@repo/shared/errors/app-error';
+import { AppError } from '@/errors/app-error';
 
 export async function getAllUsersService(page: number, limit: number): Promise<Users> {
     const defaultPage = 1;

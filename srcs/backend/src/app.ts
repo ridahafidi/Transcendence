@@ -64,9 +64,8 @@ app.get('/api/v1/test/protected', authenticate, (_req: Request, res: Response) =
 });
 
 app.use((_req, _res, next) => {
-  next(new NotFoundError("Route not found", "ROUTE_NOT_FOUND"));
+    next(new NotFoundError('Route not found.', 'ROUTE_NOT_FOUND'));
 });
-
 app.use(errorHandler);
 
 export default app;

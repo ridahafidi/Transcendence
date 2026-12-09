@@ -1,6 +1,6 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { jwtConfig } from '@/config/jwt';
-import { AppError } from '@repo/shared/errors/app-error';
+import { AppError } from '@/errors/app-error';
 
 export async function signAccessToken(userId: string): Promise<string> {
     return new SignJWT({})
