@@ -137,16 +137,16 @@ export default function WorkspacesPage() {
   useEffect(() => {
     if (!workspaceId || workspaceFromList || isLoading) return
 
-    let active = true
+    const controller = new AbortController()
 
     workspacesApi
-      .getWorkspaceById(workspaceId)
+      .getWorkspaceById(workspaceId, controller.signal)
       .then((ws) => {
-        if (!active) return
-        setDetailState({ id: workspaceId, workspace: ws, notFound: false, error: null })
+        if (controller.signal.aborted) return
+        setDetailState({ id: workspaceId, workspace: ws, notFound: !ws, error: null })
       })
       .catch((err) => {
-        if (!active) return
+        if (controller.signal.aborted) return
         const parsed = parseApiError(err)
         setDetailState({
           id: workspaceId,
@@ -156,9 +156,7 @@ export default function WorkspacesPage() {
         })
       })
 
-    return () => {
-      active = false
-    }
+    return () => controller.abort()
   }, [workspaceId, workspaceFromList, isLoading])
 
   const query = search.trim().toLowerCase()
@@ -352,7 +350,7 @@ export default function WorkspacesPage() {
           <h2 id="new-workspace-title" className="text-xl font-semibold">New workspace</h2>
           <label className="grid gap-1 text-sm">
             Name
-            <input name="name" required maxLength={80} pattern={'.*\\S.*'} className={CONTROL} />
+            <input name="name" required minLength={2} maxLength={80} pattern={'.*\\S.*'} className={CONTROL} />
           </label>
           <label className="grid gap-1 text-sm">
             Description
@@ -365,7 +363,7 @@ export default function WorkspacesPage() {
           )}
           <div className="flex justify-end gap-2">
             <button type="button" className={`${CONTROL} cursor-pointer`} onClick={() => createDialog.current?.close()}>Cancel</button>
-            <button type="submit" disabled={isCreating} className={PRIMARY} onClick={() => createWorkspace}>
+            <button type="submit" disabled={isCreating} className={PRIMARY}>
               {isCreating ? 'Creating…' : 'Create workspace'}
             </button>
           </div>

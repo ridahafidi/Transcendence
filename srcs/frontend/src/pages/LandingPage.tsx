@@ -19,7 +19,7 @@ const PRIMARY_ACTION = `${ACTION} border-transparent bg-primary text-background`
 
 function DashboardPreview() {
   return (
-    <figure className="rounded-lg border border-foreground/15 bg-surface p-3 sm:p-5 lg:p-8 [@media(max-width:767px)_and_(max-height:760px)]:hidden [@media(max-height:600px)]:p-3 [@media(max-height:440px)]:hidden">
+    <figure className="rounded-lg border border-foreground/15 bg-surface p-3 sm:p-5 lg:p-8 [@media(max-height:600px)]:p-3">
       <figcaption className="mb-3 text-sm text-muted">Dashboard preview</figcaption>
       <div className="grid grid-cols-[2fr_1fr] items-end gap-3 sm:gap-6">
         <div className="grid h-[clamp(5rem,20dvh,10rem)] grid-cols-7 grid-rows-1 items-end gap-1 sm:gap-2" aria-hidden="true">

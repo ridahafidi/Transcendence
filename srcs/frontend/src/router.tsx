@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { AdminPage, AnalyticsPage, Dashboard, DesignSystemPage,DeveloperPage, ErrorPage, FeaturesPage, FriendsPage, LandingPage, MainContent, MessagesPage, PrivacyPolicy, ProfilePage, SettingsPage, TermsOfService, WorkspacesPage,} from '@/pages';
 import { AuthPage, FortyTwoCallbackPage, GuestOnlyRoute, ProtectedRoute, SignInPage, SignUpPage,} from '@/features';
+import FilesPage from '@/pages/FilesPage';
 
 const router = createBrowserRouter([
     {
@@ -40,6 +41,7 @@ const router = createBrowserRouter([
             { path: '/workspaces', element: <WorkspacesPage /> },
             { path: '/workspaces/:workspaceId', element: <WorkspacesPage /> },
             { path: '/dashboard', element: <Dashboard /> },
+            { path: '/files', element: <FilesPage /> },
             { path: '/analytics', element: <AnalyticsPage /> },
             { path: '/developer', element: <DeveloperPage /> },
             { path: '/admin', element: <Navigate to="/admin/users" replace /> },

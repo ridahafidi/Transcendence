@@ -74,13 +74,21 @@ export const workspacesApi = {
     }
   },
 
-  async getWorkspaceById(id: string): Promise<WorkspaceItem> {
-    const { data } = await api.get<RawWorkspacePayload>(`/workspaces/${encodeURIComponent(id)}`)
-    return unwrapWorkspace(data)
+  async getWorkspaceById(id: string, signal?: AbortSignal): Promise<WorkspaceItem | null> {
+    // The workspace list contains the details and is scoped to the signed-in user.
+    let page = 1
+    while (true) {
+      const result = await getWorkspaces({ page, limit: 50 }, signal)
+      const workspace = result.workspaces.find((item) => item.id === id)
+      if (workspace) return workspace
+      if (!result.workspaces.length || page >= (result.totalPages ?? 1)) return null
+      page++
+    }
   },
 
   async createWorkspace(payload: CreateWorkspacePayload): Promise<WorkspaceItem> {
-    const { data } = await api.post<RawWorkspacePayload>('/workspaces', payload)
-    return unwrapWorkspace(data)
+    const { data } = await api.post<ResponseData<WorkspaceRecord | { workspace: WorkspaceRecord }>>('/workspaces', payload)
+    const result = unwrap(data)
+    return normalizeWorkspace('workspace' in result ? result.workspace : result)
   },
 }

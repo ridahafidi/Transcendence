@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../features/auth/context/useAuth'
+import { Link } from 'react-router'
 import { Avatar } from './Avatar'
 import { profileInitials } from '../features/settings/profile-preview'
 import type { ProfileSettings } from '../features/settings/profile-preview'
@@ -10,7 +11,7 @@ const NAV_ITEMS = [
   { label: 'Workspaces', href: '/workspaces', icon: 'M3 8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z M8 7V4h8v3 M3 12h18' },
   { label: 'Messages', href: '/messages', icon: 'M21 11a9 9 0 0 1-9 9H8l-5 2 1.5-5A9 9 0 1 1 21 11z' },
   { label: 'Friends', href: '/friends', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M22 21v-2a4 4 0 0 0-3-3.9 M17 3.1a4 4 0 0 1 0 7.8' },
-  { label: 'Files', icon: 'M6 2h8l5 5v15H6z M14 2v6h5' },
+  { label: 'Files', href: '/files', icon: 'M6 2h8l5 5v15H6z M14 2v6h5' },
   { label: 'Analytics', href: '/analytics', icon: 'M4 21V11 M12 21V4 M20 21v-8' },
   { label: 'Developer', href: '/developer', icon: 'm8 6-6 6 6 6 m8-12 6 6-6 6 M14 2l-4 20' },
   { label: 'Admin', href: '/admin/users', icon: 'M12 2l9 4v6c0 4-4 8-9 10-5-2-9-6-9-10V6z m-4 10 3 3 5-5' },
@@ -25,29 +26,28 @@ export function SidebarIcon({ path }: { path: string }) {
   )
 }
 
-export default function Sidebar({ activePage, profile }: { activePage?: string; profile: ProfileSettings }) {
-  const { logout } = useAuth()
-  const navigate = useNavigate()
-  const [isLoggingOut, setIsLoggingOut] = useState(false)
+export default function Sidebar({ activePage, profile, displayName, roleLabel, onLogout, isLoggingOut }: {
+  activePage?: string
+  profile: ProfileSettings
+  displayName: string
+  roleLabel: string
+  onLogout: () => Promise<void>
+  isLoggingOut: boolean
+}) {
   const [logoutError, setLogoutError] = useState('')
 
   async function handleLogout() {
     setLogoutError('')
-    setIsLoggingOut(true)
 
     try {
-      await logout()
+      await onLogout()
     } catch {
       setLogoutError('Could not log out. Try again.')
-      setIsLoggingOut(false)
-      return
     }
-
-    void navigate('/login', { replace: true })
   }
 
   return (
-    <aside className="print:hidden flex flex-col gap-4 border-b border-foreground/20 bg-surface/60 p-3 md:border-r md:border-b-0">
+    <aside className="print:hidden flex flex-1 flex-col gap-4 border-b border-foreground/20 bg-surface/60 p-3 md:border-r md:border-b-0">
       <Link to="/" className="px-3 text-xl font-medium">// NEXA</Link>
       <nav aria-label="Workspace navigation" className="flex flex-wrap gap-1 text-sm md:grid">
         {NAV_ITEMS.map(({ label, icon, href }) => href ? (
@@ -64,13 +64,13 @@ export default function Sidebar({ activePage, profile }: { activePage?: string; 
       </nav>
       <div className="mt-auto px-2 py-2">
         <div className="flex items-center gap-2">
-          <a href="/profile" className="flex min-w-0 flex-1 items-center gap-2 rounded-md hover:text-primary">
-            <Avatar initials={profileInitials(profile.displayName)} src={profile.avatar} />
+          <Link to="/profile" className="flex min-w-0 flex-1 items-center gap-2 rounded-md hover:text-primary">
+            <Avatar initials={profileInitials(displayName)} src={profile.avatar} />
             <span className="min-w-0 text-sm leading-tight">
-              <span className="block truncate">{profile.displayName}</span>
-              <span className="block text-xs text-muted">Admin</span>
+              <span className="block truncate">{displayName}</span>
+              <span className="block text-xs text-muted">{roleLabel}</span>
             </span>
-          </a>
+          </Link>
 
           <button
             type="button"
