@@ -1,234 +1,216 @@
-# Tasks API
+# Task API — Frontend Integration
 
-This document describes the workspace task endpoints currently implemented.
-The task router is mounted under:
+## Overview
 
-```text
-/api/v1/workspaces/:workspaceId/tasks
-```
+Tasks belong to a workspace. The API supports listing, creating, editing, assigning, moving between Kanban columns, and deleting tasks. Comments are not supported.
 
-## Authentication
-
-All task endpoints require authentication. Send the valid `access_token`
-cookie. The authenticated user ID comes from the token; do not send a
-requester ID in the URL or body.
-
-Only current workspace members can list, create, or update tasks. All current
-workspace roles (`OWNER`, `MODERATOR`, and `MEMBER`) have the same task
-permissions.
-
+Base URL: `/api/v1/workspaces/:workspaceId/tasks`
 ## Endpoints
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/v1/workspaces/:workspaceId/tasks` | List tasks in a workspace |
-| `POST` | `/api/v1/workspaces/:workspaceId/tasks` | Create a task |
-| `PATCH` | `/api/v1/workspaces/:workspaceId/tasks/:taskId` | Update a task using optimistic locking |
+| Method | Path (relative to base URL) | Success | Purpose |
+|---|---|---|---|
+| GET | `/` | 200 | List workspace tasks |
+| POST | `/` | 201 | Create a task |
+| PATCH | `/:taskId` | 200 | Update a task, including Kanban status |
+| DELETE | `/:taskId` | 204 | Permanently delete a task |
 
-`workspaceId` and `taskId` must be positive decimal integer strings, such as
-`12` and `41`. Zero and IDs with leading zeros are rejected.
+## Permissions
 
-## Task response
+| Action | OWNER | MODERATOR | MEMBER | Non-member |
+|---|---|---|---|---|
+| View workspace tasks | Yes | Yes | Yes | No |
+| Create tasks | Yes | Yes | Yes | No |
+| Edit any workspace task | Yes | Yes | Yes | No |
+| Change status or priority | Yes | Yes | Yes | No |
+| Assign/unassign tasks | Yes | Yes | Yes | No |
+| Delete own tasks | Yes | Yes | Yes | No |
+| Delete tasks created by others | Yes | Yes | No | No |
 
-List, create, and update responses contain the same task shape:
+An assignee must belong to the same workspace. Being assigned a task does not grant deletion permission. No role grants access to tasks in a workspace where the requester is not a member.
+
+## Common task response
+
+GET returns an array of these objects; POST and PATCH return a single object under `data`.
+
+```ts
+ type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE";
+ type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+
+ interface Task {
+   id: string;
+   workspaceId: string;
+   title: string;
+   description: string | null;
+   status: TaskStatus;
+   priority: TaskPriority;
+   assignee: {
+     id: string;
+     username: string;
+     displayName: string | null;
+     badgeColor: string;
+   } | null;
+   createdBy: string;
+   dueDate: string | null;
+   createdAt: string;
+   updatedAt: string;
+   version: number;
+ }
+```
+
+Example task:
 
 ```json
 {
-  "id": "41",
-  "workspaceId": "12",
-  "title": "Prepare release notes",
-  "description": "Summarize the changes for this release.",
+  "id": "15",
+  "workspaceId": "42",
+  "title": "Implement chat",
+  "description": "Use Socket.IO rooms",
   "status": "TODO",
-  "priority": "MEDIUM",
+  "priority": "HIGH",
   "assignee": {
     "id": "3",
-    "username": "alice",
-    "displayName": "Alice",
-    "badgeColor": "#3B82F6"
+    "username": "user1",
+    "displayName": "User One",
+    "badgeColor": "#FF5733"
   },
-  "createdBy": "8",
-  "dueDate": "2026-12-20T17:00:00.000Z",
+  "createdBy": "1",
+  "dueDate": "2026-12-20T23:59:59.000Z",
   "createdAt": "2026-12-09T08:00:00.000Z",
   "updatedAt": "2026-12-09T08:00:00.000Z",
   "version": 1
 }
 ```
 
-`assignee` is `null` when the task is unassigned. `description` and `dueDate`
-can also be `null`. IDs are returned as strings. `status` is one of `TODO`,
-`IN_PROGRESS`, or `DONE`; `priority` is one of `LOW`, `MEDIUM`, `HIGH`, or
-`URGENT`.
+Use `assignee.id` when submitting an assignment. The request field is `assigneeId`, not `assignee`. For display, fall back to `username` if `displayName` is null.
 
-## List tasks
+## 1. GET — List tasks
 
 ```http
-GET /api/v1/workspaces/12/tasks
-Cookie: access_token=<JWT>
+GET /api/v1/workspaces/42/tasks
 ```
 
-Returns all tasks belonging to the workspace. There is currently no
-pagination. Tasks are ordered by creation time, newest first, with ID as a
-tie-breaker.
+**Frontend sends:** workspace ID in the URL. No body or query parameters are required. Pagination and server-side filtering are not implemented.
 
-### Successful response
+**Response:** `200 OK`, `{ "data": [ ...Task objects ] }`. Tasks are sorted by creation time descending, then ID descending.
 
-HTTP `200`:
+An empty workspace returns:
 
 ```json
-{
-  "data": [
-    {
-      "id": "41",
-      "workspaceId": "12",
-      "title": "Prepare release notes",
-      "description": "Summarize the changes for this release.",
-      "status": "TODO",
-      "priority": "MEDIUM",
-      "assignee": null,
-      "createdBy": "8",
-      "dueDate": null,
-      "createdAt": "2026-12-09T08:00:00.000Z",
-      "updatedAt": "2026-12-09T08:00:00.000Z",
-      "version": 1
-    }
-  ]
-}
+{ "data": [] }
 ```
 
-An empty workspace returns `"data": []`.
+Group the flat array by `status` to render the three Kanban columns. Unassigned tasks are included (`assignee: null`).
 
-## Create a task
+**Edge cases:** invalid workspace ID → 400; unauthenticated → 401; non-member or nonexistent workspace → 403. Empty results are not errors.
+
+## 2. POST — Create task
 
 ```http
-POST /api/v1/workspaces/12/tasks
-Cookie: access_token=<JWT>
+POST /api/v1/workspaces/42/tasks
 Content-Type: application/json
 ```
 
-### Request body
-
 ```json
 {
-  "title": "Prepare release notes",
-  "description": "Summarize the changes for this release.",
+  "title": "Implement chat",
+  "description": "Use Socket.IO rooms",
   "status": "TODO",
-  "priority": "MEDIUM",
+  "priority": "HIGH",
   "assigneeId": "3",
-  "dueDate": "2026-12-20T17:00:00.000Z"
+  "dueDate": "2026-12-20T23:59:59.000Z"
 }
 ```
 
-Only `title` is required. Omitted values default to `description: null`,
-`status: "TODO"`, `priority: "MEDIUM"`, `assigneeId: null`, and `dueDate:
-null`. Extra fields are rejected.
+| Field | Type | Required | Default / validation |
+|---|---|---|---|
+| title | string | Yes | Trimmed, 1–200 characters |
+| description | string or null | No | null; trimmed, max 5000 characters |
+| status | TaskStatus | No | TODO |
+| priority | TaskPriority | No | MEDIUM |
+| assigneeId | string or null | No | null; existing workspace member |
+| dueDate | ISO timestamp or null | No | null; timezone required |
 
-| Field | Constraints |
-|---|---|
-| `title` | Required string; trimmed; 1–200 characters |
-| `description` | Optional nullable string; trimmed; maximum 5000 characters |
-| `status` | Optional; `TODO`, `IN_PROGRESS`, or `DONE` |
-| `priority` | Optional; `LOW`, `MEDIUM`, `HIGH`, or `URGENT` |
-| `assigneeId` | Optional nullable positive decimal ID string; assignee must be a member of this workspace |
-| `dueDate` | Optional nullable ISO 8601 datetime with a timezone offset, such as a `Z` suffix |
+Minimal valid body: `{ "title": "Implement chat" }`.
 
-The workspace ID comes from the URL, and `createdBy` comes from
-authentication. Do not send either in the body.
+Do not send `id`, `workspaceId`, `createdBy`, `createdAt`, `updatedAt`, `version`, or other unknown fields. The backend derives the creator from authentication and workspace from the URL.
 
-### Successful response
+**Response:** `201 Created`, `{ "data": Task }` (see common task response). The initial version is `1`. Add the returned task to the appropriate Kanban column without needing another GET.
 
-HTTP `201`:
+**Edge cases:** missing/blank title, excessive field length, invalid enum/date, unknown fields, nonexistent assignee or assignee outside workspace → 400; unauthenticated → 401; non-member/nonexistent workspace → 403; membership changed between validation and insertion (conditional insert returns no row) → 409.
 
-```json
-{
-  "data": {
-    "id": "41",
-    "workspaceId": "12",
-    "title": "Prepare release notes",
-    "description": "Summarize the changes for this release.",
-    "status": "TODO",
-    "priority": "MEDIUM",
-    "assignee": {
-      "id": "3",
-      "username": "alice",
-      "displayName": "Alice",
-      "badgeColor": "#3B82F6"
-    },
-    "createdBy": "8",
-    "dueDate": "2026-12-20T17:00:00.000Z",
-    "createdAt": "2026-12-09T08:00:00.000Z",
-    "updatedAt": "2026-12-09T08:00:00.000Z",
-    "version": 1
-  }
-}
-```
-
-Use the returned task ID and version for subsequent requests.
-
-## Update a task
+## 3. PATCH — Update task
 
 ```http
-PATCH /api/v1/workspaces/12/tasks/41
-Cookie: access_token=<JWT>
+PATCH /api/v1/workspaces/42/tasks/15
 Content-Type: application/json
 ```
 
-Every PATCH requires the task's current `version` and at least one task field
-to update. Send only the fields that changed, plus `version`.
-
 ```json
 {
-  "version": 1,
-  "status": "IN_PROGRESS",
-  "description": "Add the final release highlights."
+  "title": "Implement real-time chat",
+  "priority": "URGENT",
+  "version": 1
 }
 ```
 
-The editable fields and constraints are the same as for task creation.
-`description`, `assigneeId`, and `dueDate` accept `null` to clear their values.
-`title`, `status`, and `priority` cannot be `null`. Unknown fields are
-rejected, and a body containing only `version` is rejected.
+All six editable fields from POST are optional and follow the same validation rules, but **no defaults are applied**. `version` is required: a positive integer representing the last version received from the API. At least one editable field must be included. Unknown fields are rejected.
+
+| Input | Effect |
+|---|---|
+| Field omitted | Preserve existing value |
+| Valid non-null value | Replace existing value |
+| `description: null` | Clear description |
+| `assigneeId: null` | Unassign task |
+| `dueDate: null` | Remove deadline |
+| `title`, `status` or `priority` set to null | Invalid request |
+
+Move a Kanban card:
+
+```json
+{ "status": "IN_PROGRESS", "version": 1 }
+```
+
+Unassign a task (assuming its current version is now 2):
+
+```json
+{ "assigneeId": null, "version": 2 }
+```
+
+**Response:** `200 OK`, `{ "data": Task }` with the complete updated task, refreshed `updatedAt`, and incremented `version`. Replace the local task with the returned object.
 
 ### Optimistic locking
 
-Use the `version` returned by the latest GET, POST, or PATCH response. A
-successful update increments the version by one and returns the complete
-updated task. If another update has changed the task since the supplied
-version, the PATCH returns HTTP `409`; refresh the task and retry with its
-latest version. The version is also incremented when an update changes task
-fields, and the task's `updatedAt` is refreshed.
+Two clients may read version 1. If client A updates successfully, the database version becomes 2. Client B's update using version 1 is rejected with `409 Conflict` rather than overwriting A's changes.
 
-### Successful response
+On 409, fetch the workspace tasks again, restore/reconcile the local board, and inform the user. Do not blindly retry with the new version, as this may overwrite another user's changes. On successful updates always store the returned version. If using optimistic UI updates, roll back or refetch when a request fails.
 
-HTTP `200`:
+**Edge cases:** missing/invalid version, version-only body, invalid field values, invalid assignee, unknown fields or invalid URL IDs → 400; unauthenticated → 401; non-member → 403; task missing or belonging to a different workspace (requester is a member of the requested workspace) → 404; stale version or conditional update failing after initial checks → 409.
 
-```json
-{
-  "data": {
-    "id": "41",
-    "workspaceId": "12",
-    "title": "Prepare release notes",
-    "description": "Add the final release highlights.",
-    "status": "IN_PROGRESS",
-    "priority": "MEDIUM",
-    "assignee": null,
-    "createdBy": "8",
-    "dueDate": null,
-    "createdAt": "2026-12-09T08:00:00.000Z",
-    "updatedAt": "2026-12-09T09:00:00.000Z",
-    "version": 2
-  }
-}
+## 4. DELETE — Delete task
+
+```http
+DELETE /api/v1/workspaces/42/tasks/15
 ```
 
-## Errors
+**Frontend sends:** workspace ID and task ID in URL. No request body or version is required.
 
-Application errors use this response shape:
+OWNER and MODERATOR can delete any task in their workspace. MEMBER can delete only tasks they created (`task.createdBy === currentUser.id`). Show a confirmation before deletion.
 
-```json
-{
-  "error": {
-    "code": "INVALID_TASK_DATA",
-    "message": "Invalid task data"
-  }
-}
-```
+**Response:** `204 No Content`. There is no JSON body; do not call `response.json()` on success.
+
+Deletion is permanent. It does not delete the workspace, creator, assignee or memberships. Workspace task counts and progress should be refreshed or recalculated.
+
+**Edge cases:** invalid IDs → 400; unauthenticated → 401; non-member or member deleting another user's task → 403; missing task or task in another workspace → 404. Repeating a successful deletion normally returns 404. Concurrent deletion or permission changes after the initial checks may return 403 instead.
+
+DELETE does not check the version, so a recently modified task can still be deleted by an authorized requester.
+
+## Error handling summary
+
+| Status | Frontend action |
+|---|---|
+| 400 Bad Request | Show validation feedback; correct input |
+| 401 Unauthorized | Use existing authentication/session recovery flow |
+| 403 Forbidden | Show permission error; refresh membership if necessary |
+| 404 Not Found | Refresh task list; resource may have been deleted |
+| 409 Conflict | Refresh task list and reconcile changes |
+| 500 Internal Server Error | Show generic failure; allow a safe retry or refresh |

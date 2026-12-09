@@ -118,3 +118,41 @@ export async function updateTask(
 
   return result;
 }
+
+export async function deleteTask(
+  workspaceId: string,
+  taskId: string,
+  requesterId: string,
+): Promise<void> {
+  const role = await membersRepository.getMemberRole(
+    workspaceId,
+    requesterId,
+  );
+
+  if (!role) {
+    throw new ForbiddenError(
+      "You are not a member of this workspace",
+    );
+  }
+
+  const task = await taskRepository.findTask(
+    workspaceId,
+    taskId,
+  );
+
+  if (!task) {
+    throw new NotFoundError("Task not found");
+  }
+
+  const deleted = await taskRepository.deleteTask(
+    workspaceId,
+    taskId,
+    requesterId,
+  );
+
+  if (!deleted) {
+    throw new ForbiddenError(
+      "Cannot delete this task",
+    );
+  }
+}

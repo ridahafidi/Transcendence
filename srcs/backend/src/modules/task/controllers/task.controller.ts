@@ -75,3 +75,29 @@ export async function updateTask(
 
   res.status(200).json({ data: result });
 }
+
+export async function deleteTask(
+  req: Request,
+  res: Response,
+) {
+
+  const validation =
+    taskParamsSchema.safeParse(req.params);
+
+  if (!validation.success) {
+    throw new BadRequestError(
+      "Invalid task parameters",
+      "INVALID_TASK_PARAMS",
+    );
+  }
+
+  const { workspaceId, taskId } = validation.data;
+
+  await taskService.deleteTask(
+    workspaceId,
+    taskId,
+    req.user!.id,
+  );
+
+  res.status(204).send();
+}

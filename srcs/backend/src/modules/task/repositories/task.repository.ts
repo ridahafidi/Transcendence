@@ -235,3 +235,27 @@ export async function updateTask(
 
   return result.rows[0] ?? null;
 }
+
+export async function deleteTask(
+  workspaceId: string,
+  taskId: string,
+  requesterId: string,
+): Promise<boolean> {
+  const result = await pool.query(
+    `
+    DELETE FROM tasks AS t
+    USING workspace_members AS wm
+    WHERE t.workspace_id = $1
+      AND t.id = $2
+      AND wm.workspace_id = t.workspace_id
+      AND wm.user_id = $3
+      AND (
+        wm.role IN ('OWNER', 'MODERATOR')
+        OR t.created_by = $3
+      );
+    `,
+    [workspaceId, taskId, requesterId],
+  );
+
+  return result.rowCount === 1;
+}
