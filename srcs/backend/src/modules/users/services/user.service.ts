@@ -1,5 +1,6 @@
 import { findUserById, updateUserProfile } from '@/modules/users/repositories/user.repository';
 import type { UpdateUserProfileData, UserProfile } from '@/modules/users/repositories/user.repository';
+import { AppError } from '@/errors/app-error';
 
 export async function getCurrentUser(userId: string): Promise<UserProfile | null> {
     const user = await findUserById(userId);
@@ -11,7 +12,6 @@ export async function getCurrentUser(userId: string): Promise<UserProfile | null
     return user;
 }
 
-
 export async function updateCurrentUser(userId: string, data: UpdateUserProfileData): Promise<UserProfile | null> {
     const user = await findUserById(userId);
 
@@ -20,7 +20,11 @@ export async function updateCurrentUser(userId: string, data: UpdateUserProfileD
     }
 
     if (Object.keys(data).length === 0) {
-        throw new Error('At least one profile field must be provided.');
+        throw new AppError(
+            'At least one profile field must be provided.',
+            400,
+            'NO_FIELDS_PROVIDED'
+        );
     }
 
     const normalizedData: UpdateUserProfileData = { ...data };

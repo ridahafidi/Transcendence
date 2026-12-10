@@ -903,7 +903,7 @@ After authentication, feature controllers should use the
 server-established request identity, for example:
 
 ``` ts
-const userId = req.user?.id;
+const userId = req.user!.id;
 ```
 
 They should not use a request-body field such as:

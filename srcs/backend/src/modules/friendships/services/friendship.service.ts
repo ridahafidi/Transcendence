@@ -1,6 +1,6 @@
 import type {CreateFriendshipData, Friendship, FriendshipRequest, FriendshipUser} from '@/modules/friendships/repositories/friendship.repository';
 import {updateFriendshipStatus, findFriendshipBetweenUsers, createFriendshipRequest, findFriendshipById, deleteFriendship, findUserFriends, findIncomingFriendRequests, findOutgoingFriendRequests} from '@/modules/friendships/repositories/friendship.repository';
-import { AppError }  from '@repo/shared/errors/app-error';
+import { AppError } from '@/errors/app-error';
 
 export async function sendFriendRequest(data: CreateFriendshipData): Promise<Friendship | null> {
 

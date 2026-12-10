@@ -8,7 +8,7 @@ export interface AuthenticatedUser {
     badge_color: string;
 }
 
-interface New42Profile{
+interface New42Profile {
     id: number;
     login: string;
     email: string;
@@ -27,7 +27,7 @@ export async function find42Account(providerUserId: string): Promise<Authenticat
         FROM oauth_accounts
         JOIN users ON oauth_accounts.user_id = users.id
         WHERE oauth_accounts.provider_user_id = $1
-        AND oauth_accounts.provider = $2` ,
+        AND oauth_accounts.provider = $2`,
         [providerUserId, '42']
     );
 
@@ -37,6 +37,7 @@ export async function find42Account(providerUserId: string): Promise<Authenticat
 export async function create42Account(profile: New42Profile): Promise<AuthenticatedUser> {
     const badgeColor = `#${Math.floor(Math.random() * 16777216).toString(16).padStart(6, '0')}`;
     const client = await pool.connect();
+
     try {
         await client.query('BEGIN');
 
@@ -45,25 +46,25 @@ export async function create42Account(profile: New42Profile): Promise<Authentica
         const userResult = await client.query<AuthenticatedUser>(
             `INSERT INTO users (email, username, display_name, global_role, badge_color)
             VALUES ($1, $2, $3, $4, $5)
-            RETURNING id, email, username, display_name` ,
+            RETURNING id, email, username, display_name, badge_color`,
             [
                 profile.email,
                 profile.login,
                 displayName,
-                `USER`,
+                'USER',
                 badgeColor
             ]
-        )
+        );
 
         const user = userResult.rows[0];
 
         if (!user) {
-            throw new Error('Failed to create Transcendence user account');
+            throw new Error('Failed to create Transcendence user account.');
         }
 
         await client.query(
             `INSERT INTO oauth_accounts (user_id, provider, provider_user_id)
-            VALUES ($1, $2, $3)` ,
+            VALUES ($1, $2, $3)`,
             [
                 user.id,
                 '42',
@@ -72,13 +73,17 @@ export async function create42Account(profile: New42Profile): Promise<Authentica
         );
 
         await client.query('COMMIT');
+
         return user;
-    }
-    catch (error) {
-        await client.query('ROLLBACK');
+    } catch (error) {
+        try {
+            await client.query('ROLLBACK');
+        } catch (rollbackError) {
+            console.error('Failed to rollback 42 OAuth account creation:', rollbackError);
+        }
+
         throw error;
-    }
-    finally {
+    } finally {
         client.release();
     }
 }

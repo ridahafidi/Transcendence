@@ -1,27 +1,34 @@
-import type { Request, Response, NextFunction } from "express";
-import { AppError } from "@/errors/app-error";
+import { AppError } from '@/errors/app-error';
+
+interface ErrorResponse {
+    headersSent: boolean;
+    status(statusCode: number): ErrorResponse;
+    json(body: { error: { code: string; message: string } }): unknown;
+}
+
+type Next = (error?: unknown) => void;
 
 export function errorHandler(
-    error: Error,
-    req: Request,
-    res: Response,
-    _next: NextFunction,
-) {
-    if (error instanceof AppError) {
-        return res.status(error.statusCode).json({
-            error: {
-                code: error.code,
-                message: error.message,
-            },
-        });
+    error: unknown,
+    _req: unknown,
+    res: ErrorResponse,
+    next: Next
+): void {
+    if (res.headersSent) {
+        next(error);
+        return;
     }
 
-    console.error("Unexpected error:", error);
+    const appError = error instanceof AppError ? error : undefined;
 
-    return res.status(500).json({
+    if (!appError || appError.statusCode >= 500) {
+        console.error('Internal Server Error:', error);
+    }
+
+    res.status(appError?.statusCode ?? 500).json({
         error: {
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Something went wrong",
-        },
+            code: appError?.code ?? 'INTERNAL_SERVER_ERROR',
+            message: appError?.message ?? 'Internal Server Error'
+        }
     });
 }

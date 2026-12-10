@@ -12,3 +12,4 @@ export * from "./storage_schema";
 export * from "./workspace.schema";
 export * from "./pagination.schema";
 export * from "./members.schema";
+export * from "./task.schema";

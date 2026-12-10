@@ -1,7 +1,8 @@
 import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import {fileReadSchema, fileUploadSchema, extensionSchema} from '@repo/shared';
+import { fileReadSchema, fileUploadSchema, extensionSchema } from '@repo/shared';
+import { AppError } from '@/errors/app-error';
 
 const STORAGE_PATH: string = process.env.LOCAL_STORAGE_PATH ?? '';
 
@@ -14,17 +15,24 @@ export async function ensureStorageDirectory(): Promise<void> {
 }
 
 export async function saveFile(buffer: Buffer, extension: string): Promise<string> {
-    
     const extensionResult = extensionSchema.safeParse(extension);
 
     if (!extensionResult.success) {
-        throw extensionResult.error;
+        throw new AppError(
+            'Invalid file extension.',
+            400,
+            'INVALID_FILE_EXTENSION'
+        );
     }
 
     const bufferResult = fileUploadSchema.safeParse({ buffer });
 
     if (!bufferResult.success) {
-        throw bufferResult.error;
+        throw new AppError(
+            'Invalid file content.',
+            400,
+            'INVALID_FILE_CONTENT'
+        );
     }
 
     const newFileName = `${randomUUID()}.${extensionResult.data}`;
@@ -33,18 +41,19 @@ export async function saveFile(buffer: Buffer, extension: string): Promise<strin
 
     const filePath = join(STORAGE_PATH, newFileName);
     await writeFile(filePath, buffer, { flag: 'wx' });
-    //{ flag: 'wx' } Create the file if it doesn't exist.  fail if a file with that name already exists.  never silently overwrite an existing file.
 
     return newFileName;
 }
 
 export async function readTheFile(fileName: string): Promise<Buffer> {
-
-
     const fileNameResult = fileReadSchema.safeParse({ fileName });
 
     if (!fileNameResult.success) {
-        throw fileNameResult.error;
+        throw new AppError(
+            'Invalid file name.',
+            400,
+            'INVALID_FILE_NAME'
+        );
     }
 
     const filePath = join(STORAGE_PATH, fileNameResult.data.fileName);
@@ -53,13 +62,16 @@ export async function readTheFile(fileName: string): Promise<Buffer> {
 }
 
 export async function deleteFile(fileName: string): Promise<void> {
-
     const fileNameResult = fileReadSchema.safeParse({ fileName });
 
     if (!fileNameResult.success) {
-        throw fileNameResult.error;
+        throw new AppError(
+            'Invalid file name.',
+            400,
+            'INVALID_FILE_NAME'
+        );
     }
-    
+
     const filePath = join(STORAGE_PATH, fileNameResult.data.fileName);
 
     await unlink(filePath);

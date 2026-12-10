@@ -8,6 +8,7 @@ import {
   getWorkspaceInfo,
 } from "@/modules/workspace/controllers/workspace.controller";
 import membersRoutes from "@/modules/workspace/routes/members.routes";
+import taskRouter from "@/modules/task/routes/task.routes";
 
 const router = Router();
 
@@ -20,4 +21,7 @@ router.delete("/:workspaceId", deleteWorkspace);
 router.patch("/:workspaceId", updateWorkspace);
 
 router.use("/:workspaceId/members", membersRoutes);
+
+router.use("/:workspaceId/tasks", taskRouter);
+
 export default router;
