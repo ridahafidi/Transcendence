@@ -175,12 +175,16 @@ Creation uses a PostgreSQL transaction:
    - `description`
    - `created_by` set to the authenticated user
 3. Insert a row into `workspace_members` for the creator with role `OWNER`.
-4. Load the creator's public member fields.
-5. Commit the transaction.
+4. Create a `WORKSPACE_CHANNEL` conversation linked to the workspace.
+5. Load the creator's public member fields.
+6. Commit the transaction.
 
 The description is trimmed. If it is absent or empty after trimming, it is stored as `NULL`.
 
-If any database step fails, the repository rolls back and throws a generic `Failed to create workspace` error.
+Workspace, owner membership, and conversation are created atomically. Workspace
+members are authorized to access the channel through their workspace membership.
+If any database step fails, the repository rolls back and throws a generic
+`Failed to create workspace` error.
 
 ### Successful response
 

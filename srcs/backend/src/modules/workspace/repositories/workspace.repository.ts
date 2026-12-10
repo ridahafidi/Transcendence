@@ -157,6 +157,14 @@ export async function createWorkspace(
       [workspace.id, ownerId],
     );
 
+    await client.query(
+      `
+        INSERT INTO conversations (type, workspace_id)
+        VALUES ('WORKSPACE_CHANNEL', $1)
+      `,
+      [workspace.id],
+    );
+
     const ownerResult = await client.query(
       `
         SELECT
