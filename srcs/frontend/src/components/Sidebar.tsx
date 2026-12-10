@@ -1,36 +1,60 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import {
+  BarChart3,
+  Briefcase,
+  CodeXml,
+  File,
+  LayoutDashboard,
+  LogOut,
+  MessageCircle,
+  Settings,
+  ShieldCheck,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { Avatar } from './Avatar'
 import { profileInitials } from '../features/settings/profile-preview'
-import type { ProfileSettings } from '../features/settings/profile-preview'
 
-const NAV_ITEMS = [
-  { label: 'Dashboard', href: '/dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
-  { label: 'Workspaces', href: '/workspaces', icon: 'M3 8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z M8 7V4h8v3 M3 12h18' },
-  { label: 'Messages', href: '/messages', icon: 'M21 11a9 9 0 0 1-9 9H8l-5 2 1.5-5A9 9 0 1 1 21 11z' },
-  { label: 'Friends', href: '/friends', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M22 21v-2a4 4 0 0 0-3-3.9 M17 3.1a4 4 0 0 1 0 7.8' },
-  { label: 'Files', href: '/files', icon: 'M6 2h8l5 5v15H6z M14 2v6h5' },
-  { label: 'Analytics', href: '/analytics', icon: 'M4 21V11 M12 21V4 M20 21v-8' },
-  { label: 'Developer', href: '/developer', icon: 'm8 6-6 6 6 6 m8-12 6 6-6 6 M14 2l-4 20' },
-  { label: 'Admin', href: '/admin/users', icon: 'M12 2l9 4v6c0 4-4 8-9 10-5-2-9-6-9-10V6z m-4 10 3 3 5-5' },
-  { label: 'Settings', href: '/settings', icon: 'm10 2-1 3-2 1-3-1-2 4 2 2v2l-2 2 2 4 3-1 2 1 1 3h4l1-3 2-1 3 1 2-4-2-2v-2l2-2-2-4-3 1-2-1-1-3z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z' },
-]
-
-export function SidebarIcon({ path }: { path: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0" aria-hidden="true">
-      <path d={path} />
-    </svg>
-  )
+interface NavItem {
+  label: string
+  href?: string
+  icon: LucideIcon
 }
 
-export default function Sidebar({ activePage, profile, displayName, roleLabel, onLogout, isLoggingOut }: {
+const NAV_ITEMS: NavItem[] = [
+  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'Workspaces', href: '/workspaces', icon: Briefcase },
+  { label: 'Messages', href: '/messages', icon: MessageCircle },
+  { label: 'Friends', href: '/friends', icon: Users },
+  { label: 'Files', href: '/files', icon: File },
+  { label: 'Analytics', href: '/analytics', icon: BarChart3 },
+  { label: 'Developer', href: '/developer', icon: CodeXml },
+  { label: 'Admin', href: '/admin/users', icon: ShieldCheck },
+  { label: 'Settings', href: '/settings', icon: Settings },
+]
+
+export default function Sidebar({
+  activePage,
+  avatarSrc,
+  badgeColor,
+  displayName,
+  roleLabel,
+  onLogout,
+  isLoggingOut,
+  isOpen = false,
+  onClose,
+}: {
   activePage?: string
-  profile: ProfileSettings
+  avatarSrc?: string
+  badgeColor?: string
   displayName: string
   roleLabel: string
   onLogout: () => Promise<void>
   isLoggingOut: boolean
+  isOpen?: boolean
+  onClose?: () => void
 }) {
   const [logoutError, setLogoutError] = useState('')
 
@@ -39,50 +63,95 @@ export default function Sidebar({ activePage, profile, displayName, roleLabel, o
 
     try {
       await onLogout()
+      onClose?.()
     } catch {
       setLogoutError('Could not log out. Try again.')
     }
   }
 
   return (
-    <aside className="print:hidden flex flex-1 flex-col gap-4 border-b border-foreground/20 bg-surface/60 p-3 md:border-r md:border-b-0">
-      <Link to="/" className="px-3 text-xl font-medium">// NEXA</Link>
-      <nav aria-label="Workspace navigation" className="flex flex-wrap gap-1 text-sm md:grid">
-        {NAV_ITEMS.map(({ label, icon, href }) => href ? (
-          <Link key={label} to={href} aria-current={activePage === href ? 'page' : undefined} className="flex items-center gap-2 rounded-md px-3 py-2 text-muted hover:text-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary">
-            <SidebarIcon path={icon} />
-            {label}
-          </Link>
-        ) : (
-          <span key={label} className="flex items-center gap-2 px-3 py-2 text-muted">
-            <SidebarIcon path={icon} />
-            {label}
-          </span>
-        ))}
-      </nav>
-      <div className="mt-auto px-2 py-2">
-        <div className="flex items-center gap-2">
-          <Link to="/profile" className="flex min-w-0 flex-1 items-center gap-2 rounded-md hover:text-primary">
-            <Avatar initials={profileInitials(displayName)} src={profile.avatar} />
-            <span className="min-w-0 text-sm leading-tight">
-              <span className="block truncate">{displayName}</span>
-              <span className="block text-xs text-muted">{roleLabel}</span>
-            </span>
-          </Link>
+    <>
+      {isOpen && (
+        <div
+          className="print:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] md:hidden"
+          aria-hidden="true"
+          onClick={onClose}
+        />
+      )}
 
+      <aside
+        id="app-sidebar"
+        aria-label="Sidebar"
+        className={[
+          'print:hidden fixed inset-y-0 left-0 z-50 flex w-64 max-w-[80vw] flex-col gap-4 border-r border-foreground/20 bg-surface p-3 shadow-xl transition-transform duration-200 ease-out',
+          'md:static md:z-auto md:w-auto md:max-w-none md:translate-x-0 md:bg-surface/60 md:shadow-none',
+          isOpen ? 'translate-x-0' : '-translate-x-full',
+        ].join(' ')}
+      >
+        <div className="flex items-center justify-between gap-2 px-1">
+          <Link to="/" onClick={onClose} className="px-2 text-xl font-medium">
+            // NEXA
+          </Link>
           <button
             type="button"
-            aria-label="Log out"
-            title="Log out"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-red-700 text-white hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-50"
+            aria-label="Close navigation menu"
+            onClick={onClose}
+            className="grid size-8 cursor-pointer place-items-center rounded-md text-muted hover:bg-foreground/10 hover:text-foreground md:hidden"
           >
-            <SidebarIcon path="M11 5V3H3v18h8v-2M9 12h12m-4-4 4 4-4 4" />
+            <X className="size-5" aria-hidden="true" />
           </button>
         </div>
-        {logoutError && <p className="mt-2 text-xs text-danger" role="alert">{logoutError}</p>}
-      </div>
-    </aside>
+
+        <nav aria-label="Workspace navigation" className="grid gap-1 overflow-y-auto text-sm">
+          {NAV_ITEMS.map(({ label, icon: Icon, href }) =>
+            href ? (
+              <Link
+                key={label}
+                to={href}
+                onClick={onClose}
+                aria-current={activePage === href ? 'page' : undefined}
+                className="flex items-center gap-2 rounded-md px-3 py-2 text-muted hover:bg-foreground/5 hover:text-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary"
+              >
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                {label}
+              </Link>
+            ) : (
+              <span key={label} className="flex items-center gap-2 px-3 py-2 text-muted">
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                {label}
+              </span>
+            ),
+          )}
+        </nav>
+
+        <div className="mt-auto border-t border-foreground/10 px-2 pt-3 pb-1 md:border-t-0 md:pt-2">
+          <div className="flex items-center gap-2">
+            <Link
+              to="/profile"
+              onClick={onClose}
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-md hover:text-primary"
+            >
+              <Avatar initials={profileInitials(displayName)} src={avatarSrc} badgeColor={badgeColor} />
+              <span className="min-w-0 text-sm leading-tight">
+                <span className="block truncate">{displayName}</span>
+                <span className="block text-xs text-muted">{roleLabel}</span>
+              </span>
+            </Link>
+
+            <button
+              type="button"
+              aria-label="Log out"
+              title="Log out"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-red-700 text-white hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-50"
+            >
+              <LogOut className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+          {logoutError && <p className="mt-2 text-xs text-danger" role="alert">{logoutError}</p>}
+        </div>
+      </aside>
+    </>
   )
 }

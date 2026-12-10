@@ -7,6 +7,10 @@ export interface AuthUser {
     displayName: string | null;
     globalRole: GlobalRole;
     createdAt: string;
+    badgeColor?: string;
+    bio?: string | null;
+    avatarFileId?: string | null;
+    isActive?: boolean;
 }
 export interface AuthResponse {
     message: string;
