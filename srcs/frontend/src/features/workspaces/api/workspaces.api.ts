@@ -47,7 +47,10 @@ function unwrapWorkspace(payload: RawWorkspacePayload): WorkspaceItem {
 }
 
 export const workspacesApi = {
-  async getWorkspaces(params: GetWorkspacesParams = {}): Promise<GetWorkspacesResponse> {
+  async getWorkspaces(
+    params: GetWorkspacesParams = {},
+    signal?: AbortSignal,
+  ): Promise<GetWorkspacesResponse> {
     const query: Record<string, string | number> = {}
     if (params.sort) query.sort = params.sort
     if (params.page !== undefined) query.page = params.page
@@ -55,8 +58,12 @@ export const workspacesApi = {
     if (params.search) query.search = params.search
     if (params.filter && params.filter !== 'all') query.filter = params.filter
 
-    const { data } = await api.get<RawWorkspacesPayload>('/workspaces', { params: query })
-    const inner = !Array.isArray(data) && 'data' in data && data.data ? data.data : data
+    const { data } = await api.get<RawWorkspacesPayload>('/workspaces', {
+      params: query,
+      signal,
+    })
+    const inner: WorkspaceItem[] | PaginatedWorkspacesBody =
+      !Array.isArray(data) && 'data' in data ? data.data : data
 
     if (Array.isArray(inner)) {
       return { workspaces: inner.map(normalizeWorkspace) }
@@ -75,20 +82,15 @@ export const workspacesApi = {
   },
 
   async getWorkspaceById(id: string, signal?: AbortSignal): Promise<WorkspaceItem | null> {
-    // The workspace list contains the details and is scoped to the signed-in user.
-    let page = 1
-    while (true) {
-      const result = await getWorkspaces({ page, limit: 50 }, signal)
-      const workspace = result.workspaces.find((item) => item.id === id)
-      if (workspace) return workspace
-      if (!result.workspaces.length || page >= (result.totalPages ?? 1)) return null
-      page++
-    }
+    const { data } = await api.get<RawWorkspacePayload>(
+      `/workspaces/${encodeURIComponent(id)}`,
+      { signal },
+    )
+    return unwrapWorkspace(data)
   },
 
   async createWorkspace(payload: CreateWorkspacePayload): Promise<WorkspaceItem> {
-    const { data } = await api.post<ResponseData<WorkspaceRecord | { workspace: WorkspaceRecord }>>('/workspaces', payload)
-    const result = unwrap(data)
-    return normalizeWorkspace('workspace' in result ? result.workspace : result)
+    const { data } = await api.post<RawWorkspacePayload>('/workspaces', payload)
+    return unwrapWorkspace(data)
   },
 }

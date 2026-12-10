@@ -19,15 +19,14 @@ import { uploadAvatarMiddleware } from '@/modules/users/middlewares/upload-avata
 
 const userRouter = Router();
 
-userRouter.use(authenticate); // all routes below this line require authentication
+userRouter.get('/me', authenticate, getMe);
+userRouter.patch('/me', authenticate, validateRequest(profileUpdateSchema), updateMe);
 
-userRouter.get('/me', getMe);
-userRouter.patch('/me', validateRequest(profileUpdateSchema), updateMe);
-
-userRouter.patch('/me/email', validateRequest(emailUpdateSchema), updateEmail);
+userRouter.patch('/me/email', authenticate, validateRequest(emailUpdateSchema), updateEmail);
 
 userRouter.patch(
     '/me/password',
+    authenticate,
     validateRequest(passwordUpdateSchema),
     updatePassword
 );
