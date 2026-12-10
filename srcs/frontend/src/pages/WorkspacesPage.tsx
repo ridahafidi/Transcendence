@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ProgressBar } from '../components/ProgressBar'
 import { Pagination } from '../components/Pagination'
 import AppShell from '../components/AppShell'
 import WorkspaceDetail from '../features/workspaces/WorkspaceDetail'
 import { workspacesApi } from '../features/workspaces/api/workspaces.api'
 import type {
+  UpdatedWorkspaceResult,
   WorkspaceFilter,
   WorkspaceItem,
+  WorkspaceMemberSummary,
   WorkspaceSort,
 } from '../features/workspaces/types/workspace.types'
 import { parseApiError } from '../features/auth/api/auth.api'
@@ -68,6 +70,7 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
 
 export default function WorkspacesPage() {
   const { workspaceId } = useParams()
+  const navigate = useNavigate()
   const [workspaces, setWorkspaces] = useState<WorkspaceItem[]>([])
   const [detailState, setDetailState] = useState<{
     id: string
@@ -194,6 +197,56 @@ export default function WorkspacesPage() {
     }
   }
 
+  const handleWorkspaceUpdated = useCallback((updated: UpdatedWorkspaceResult) => {
+    setWorkspaces((current) =>
+      current.map((item) =>
+        item.id === updated.id
+          ? { ...item, name: updated.name, description: updated.description }
+          : item,
+      ),
+    )
+    setDetailState((current) =>
+      current && current.workspace && current.workspace.id === updated.id
+        ? {
+            ...current,
+            workspace: {
+              ...current.workspace,
+              name: updated.name,
+              description: updated.description,
+            },
+          }
+        : current,
+    )
+  }, [])
+
+  const handleWorkspaceDeleted = useCallback(
+    (deletedId: string) => {
+      setWorkspaces((current) => current.filter((item) => item.id !== deletedId))
+      setDetailState(null)
+      navigate('/workspaces', { replace: true })
+    },
+    [navigate],
+  )
+
+  const handleMembersSynced = useCallback(
+    (targetWorkspaceId: string, nextMembers: WorkspaceMemberSummary[]) => {
+      setWorkspaces((current) =>
+        current.map((item) =>
+          item.id === targetWorkspaceId ? { ...item, members: nextMembers } : item,
+        ),
+      )
+      setDetailState((current) =>
+        current && current.workspace && current.workspace.id === targetWorkspaceId
+          ? {
+              ...current,
+              workspace: { ...current.workspace, members: nextMembers },
+            }
+          : current,
+      )
+    },
+    [],
+  )
+
   const detailForRoute = workspaceId && detailState?.id === workspaceId ? detailState : null
   const detailNotFound = Boolean(detailForRoute?.notFound)
   const detailLoading = Boolean(workspaceId && !workspaceFromList && (isLoading || !detailForRoute))
@@ -220,7 +273,14 @@ export default function WorkspacesPage() {
     }>
       {workspaceId ? (
         activeWorkspace ? (
-          <WorkspaceDetail key={activeWorkspace.id} workspace={activeWorkspace} search={search} />
+          <WorkspaceDetail
+            key={activeWorkspace.id}
+            workspace={activeWorkspace}
+            search={search}
+            onWorkspaceUpdated={handleWorkspaceUpdated}
+            onWorkspaceDeleted={handleWorkspaceDeleted}
+            onMembersSynced={handleMembersSynced}
+          />
         ) : (
           <main className="flex flex-1 items-center justify-center p-6 text-sm text-muted">
             {detailLoading ? 'Loading workspace…' : detailError ?? 'Unable to load workspace.'}
@@ -350,11 +410,11 @@ export default function WorkspacesPage() {
           <h2 id="new-workspace-title" className="text-xl font-semibold">New workspace</h2>
           <label className="grid gap-1 text-sm">
             Name
-            <input name="name" required minLength={2} maxLength={80} pattern={'.*\\S.*'} className={CONTROL} />
+            <input name="name" required minLength={2} maxLength={150} pattern={'.*\\S.*'} className={CONTROL} />
           </label>
           <label className="grid gap-1 text-sm">
             Description
-            <textarea name="description" rows={3} maxLength={240} className={CONTROL} />
+            <textarea name="description" rows={3} maxLength={2000} className={CONTROL} />
           </label>
           {createError && (
             <p className="rounded-md border border-danger/40 bg-danger/10 p-2 text-sm text-danger" role="alert">

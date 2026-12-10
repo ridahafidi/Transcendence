@@ -1,121 +1,303 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { MEMBER_NAMES } from './workspace-preview-data'
-import type { Member } from './workspace-preview-data'
+import { Shield, Trash2, UserPlus } from 'lucide-react'
+import { parseApiError } from '@/features/auth/api/auth.api'
+import { profileInitials } from '@/features/settings/profile-preview'
+import { workspacesApi } from './api/workspaces.api'
+import type {
+  AssignableWorkspaceRole,
+  WorkspaceMember,
+  WorkspaceMemberRole,
+} from './types/workspace.types'
 import { CONTROL, PANEL, PRIMARY } from './workspace-styles'
 
 const ROLE_SELECT = `${CONTROL} scheme-light [&>option]:bg-white [&>option]:text-black`
+const MEMBER_COLUMNS = 'lg:grid-cols-[minmax(0,1.4fr)_minmax(6rem,0.55fr)_minmax(6rem,0.6fr)_minmax(0,1.4fr)]'
+const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/
 
-const MEMBER_COLUMNS = 'lg:grid-cols-[minmax(0,1.2fr)_minmax(4rem,0.45fr)_minmax(4.5rem,0.55fr)_minmax(0,1.65fr)]'
+const ROLE_LABELS: Record<WorkspaceMemberRole, string> = {
+  OWNER: 'Owner',
+  MODERATOR: 'Moderator',
+  MEMBER: 'Member',
+}
 
-type Assignment = { title: string; status: string; assignee: string }
+function formatJoinedDate(isoDate: string): string {
+  const date = new Date(isoDate)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+}
 
-export function WorkspaceMembers({ members, currentMember, tasks, onChange }: {
-  members: Member[]
-  currentMember: string | undefined
-  tasks: Assignment[]
-  onChange: (members: Member[], activity: string) => void
+export function WorkspaceMembers({
+  workspaceId,
+  members,
+  currentUserId,
+  isLoading,
+  error,
+  onRetry,
+  onMembersReload,
+  onMembersChange,
+}: {
+  workspaceId: string
+  members: WorkspaceMember[]
+  currentUserId: string | undefined
+  isLoading: boolean
+  error: string | null
+  onRetry: () => void
+  onMembersReload: (activity?: string) => Promise<void>
+  onMembersChange: (members: WorkspaceMember[], activity: string) => void
 }) {
-  const [message, setMessage] = useState('')
-  const currentRole = members.find(({ name }) => name === currentMember)?.role
-  const isOwner = currentRole === 'Owner'
-  const canManageMembers = isOwner || currentRole === 'Manager'
+  const [addError, setAddError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [isAdding, setIsAdding] = useState(false)
+  const [busyUserId, setBusyUserId] = useState<string | null>(null)
 
-  function transferOwnership(name: string) {
-    if (!isOwner || name === currentMember || !members.some((member) => member.name === name)) return
-    if (!window.confirm(`Transfer ownership to ${name}? You will become a Member.`)) return
+  const currentRole = currentUserId
+    ? members.find((member) => String(member.id) === String(currentUserId))?.role
+    : undefined
+  const isOwner = currentRole === 'OWNER'
+  const isModerator = currentRole === 'MODERATOR'
+  const canAddMembers = isOwner || isModerator
 
-    const nextMembers: Member[] = members.map((member) => {
-      if (member.name === name) return { ...member, role: 'Owner' }
-      if (member.role === 'Owner') return { ...member, role: 'Member' }
-      return member
-    })
-    onChange(nextMembers, `You transferred ownership to ${name}`)
-  }
-
-  function addMember(event: FormEvent<HTMLFormElement>) {
+  async function handleAddMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!canManageMembers) return
+    if (!canAddMembers || isAdding) return
+
     const form = event.currentTarget
-    const data = new FormData(form)
-    const name = String(data.get('member')).trim()
-    if (!name) return
-    if (members.some((member) => member.name.toLowerCase() === name.toLowerCase())) {
-      setMessage('This member is already in the workspace.')
+    const formData = new FormData(form)
+    const username = String(formData.get('username') ?? '').trim()
+    const requestedRole = String(formData.get('role') ?? 'MEMBER')
+    const role: AssignableWorkspaceRole =
+      isOwner && requestedRole === 'MODERATOR' ? 'MODERATOR' : 'MEMBER'
+
+    setAddError('')
+    setActionError('')
+
+    if (username.length < 3 || username.length > 20 || !USERNAME_REGEX.test(username)) {
+      setAddError('Username must be 3–20 characters (letters, numbers, and underscores only).')
       return
     }
-    const role = isOwner && data.get('role') === 'Manager' ? 'Manager' : 'Member'
-    onChange([...members, { name, role, joined: 'Today' }], `You added ${name}`)
-    form.reset()
-    setMessage('')
+
+    if (members.some((member) => member.username.toLowerCase() === username.toLowerCase())) {
+      setAddError('This user is already a member of this workspace.')
+      return
+    }
+
+    setIsAdding(true)
+    try {
+      await workspacesApi.addMember(workspaceId, { username, role })
+      form.reset()
+      await onMembersReload(`You added @${username} as ${ROLE_LABELS[role]}`)
+    } catch (err) {
+      setAddError(parseApiError(err).message)
+    } finally {
+      setIsAdding(false)
+    }
+  }
+
+  async function handleRoleChange(member: WorkspaceMember, nextRole: AssignableWorkspaceRole) {
+    if (!isOwner || member.role === 'OWNER' || member.role === nextRole || busyUserId) return
+
+    setActionError('')
+    setBusyUserId(member.id)
+    try {
+      await workspacesApi.updateMemberRole(workspaceId, member.id, { role: nextRole })
+      const nextMembers = members.map((item) =>
+        item.id === member.id ? { ...item, role: nextRole } : item,
+      )
+      const label = member.displayName || `@${member.username}`
+      onMembersChange(nextMembers, `You changed ${label}’s role to ${ROLE_LABELS[nextRole]}`)
+    } catch (err) {
+      setActionError(parseApiError(err).message)
+    } finally {
+      setBusyUserId(null)
+    }
+  }
+
+  async function handleRemoveMember(member: WorkspaceMember) {
+    const canRemove = isOwner || (isModerator && member.role === 'MEMBER')
+    if (!canRemove || member.role === 'OWNER' || busyUserId) return
+
+    const label = member.displayName || `@${member.username}`
+    if (!window.confirm(`Remove ${label} from this workspace? Their assigned tasks will be unassigned.`)) {
+      return
+    }
+
+    setActionError('')
+    setBusyUserId(member.id)
+    try {
+      await workspacesApi.removeMember(workspaceId, member.id)
+      const nextMembers = members.filter((item) => item.id !== member.id)
+      onMembersChange(nextMembers, `You removed ${label} from the workspace`)
+    } catch (err) {
+      setActionError(parseApiError(err).message)
+    } finally {
+      setBusyUserId(null)
+    }
   }
 
   return (
     <div className="grid gap-4">
-      {canManageMembers && (
-        <form id="add-workspace-member" className={PANEL} onSubmit={addMember}>
-          <h2 className="mb-2 font-medium">Add a member</h2>
+      {canAddMembers && (
+        <form id="add-workspace-member" className={PANEL} onSubmit={handleAddMember} noValidate>
+          <h2 className="mb-2 flex items-center gap-2 font-medium">
+            <UserPlus className="size-4 text-primary" aria-hidden="true" />
+            Add a member
+          </h2>
           <div className="flex flex-wrap gap-2">
-            <input id="workspace-member-name" name="member" required maxLength={80} aria-label="Username or email" placeholder="Username or email…" className={`${CONTROL} min-w-0 flex-1 basis-full sm:basis-40`} />
-            <select name="role" aria-label="New member role" className={ROLE_SELECT}>
-              <option value="Member">Role: Member</option>
-              {isOwner && <option value="Manager">Role: Manager</option>}
+            <input
+              id="workspace-member-username"
+              name="username"
+              required
+              minLength={3}
+              maxLength={20}
+              aria-label="Username"
+              placeholder="Enter username…"
+              className={`${CONTROL} min-w-0 flex-1 basis-full sm:basis-40`}
+              disabled={isAdding}
+            />
+            <select
+              name="role"
+              aria-label="New member role"
+              className={ROLE_SELECT}
+              disabled={isAdding}
+            >
+              <option value="MEMBER">Role: Member</option>
+              {isOwner && <option value="MODERATOR">Role: Moderator</option>}
             </select>
-            <button className={PRIMARY}>Add member</button>
+            <button type="submit" disabled={isAdding} className={PRIMARY}>
+              {isAdding ? 'Adding…' : 'Add member'}
+            </button>
           </div>
-          {message && <p className="mt-2 text-sm text-danger" role="alert">{message}</p>}
+          {addError && <p className="mt-2 text-sm text-danger" role="alert">{addError}</p>}
         </form>
       )}
 
       <section className={PANEL}>
-        <h2 className="mb-2 font-medium">Members ({members.length})</h2>
-        <p className="mb-3 text-sm text-muted">Managers help manage members. The owner appoints managers and can transfer ownership.</p>
-        <div className={`hidden gap-3 px-3 pb-2 text-xs uppercase text-muted lg:grid ${MEMBER_COLUMNS}`} aria-hidden="true">
-          <span>User</span>
-          <span>Role</span>
-          <span>Joined</span>
-          <span>Actions</span>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-medium">Members ({members.length})</h2>
+          {currentRole && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-foreground/5 px-2.5 py-0.5 text-xs text-muted">
+              <Shield className="size-3 text-primary" aria-hidden="true" />
+              Your role: {ROLE_LABELS[currentRole]}
+            </span>
+          )}
         </div>
-        <ul className="grid min-w-0 gap-2 lg:gap-0" aria-label="Workspace members" role="list">
-          {members.map(({ name, role, joined }) => (
-            <li key={name} className={`grid min-w-0 gap-3 rounded-md border border-foreground/10 p-3 sm:grid-cols-[minmax(0,1fr)_auto] lg:rounded-none lg:border-x-0 lg:border-b-0 ${MEMBER_COLUMNS}`}>
-              <div className="min-w-0 wrap-anywhere">
-                <p className="font-medium">{name}</p>
-                {tasks.filter(({ assignee }) => MEMBER_NAMES[assignee] === name).map(({ title, status }) => (
-                  <p key={title} className="text-xs text-muted">{title} · {status}</p>
-                ))}
-              </div>
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm sm:flex-col lg:contents">
-                <p className={role === 'Owner' ? 'text-primary' : 'text-muted'}>
-                  <span className="sr-only">Role: </span>{role}
-                </p>
-                <p className="text-muted"><span className="lg:sr-only">Joined </span>{joined}</p>
-              </div>
-              <div className="min-w-0 sm:col-span-2 lg:col-span-1">
-                {role === 'Owner' && <span className="text-xs text-muted">Workspace owner</span>}
-                {role !== 'Owner' && (
-                  <div className="flex flex-wrap items-center gap-2 py-1">
-                    {isOwner && (
-                      <>
-                        <select aria-label={`Role for ${name}`} value={role} className={ROLE_SELECT} onChange={(event) => {
-                          const nextRole = event.target.value === 'Manager' ? 'Manager' : 'Member'
-                          onChange(members.map((member) => member.name === name ? { ...member, role: nextRole } : member), `You changed ${name}’s role to ${nextRole}`)
-                        }}>
-                          <option value="Member">Member</option>
-                          <option value="Manager">Manager</option>
-                        </select>
-                        <button type="button" className={CONTROL} onClick={() => transferOwnership(name)}>Transfer ownership</button>
-                      </>
-                    )}
-                    {(isOwner || (canManageMembers && role === 'Member')) && (
-                      <button type="button" className={CONTROL} onClick={() => onChange(members.filter((member) => member.name !== name), `You removed ${name}`)}>Remove</button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <p className="mb-3 text-sm text-muted">
+          Moderators can add and remove members. Owners manage roles and workspace settings.
+        </p>
+
+        {error && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger" role="alert">
+            <span>{error}</span>
+            <button
+              type="button"
+              className="cursor-pointer rounded-md border border-danger/40 px-3 py-1 text-xs hover:bg-danger/20"
+              onClick={onRetry}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {actionError && (
+          <p className="mb-3 rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger" role="alert">
+            {actionError}
+          </p>
+        )}
+
+        {isLoading ? (
+          <p className="py-4 text-sm text-muted" role="status">Loading members…</p>
+        ) : members.length === 0 ? (
+          <p className="py-4 text-sm text-muted">No members found.</p>
+        ) : (
+          <>
+            <div className={`hidden gap-3 px-3 pb-2 text-xs uppercase text-muted lg:grid ${MEMBER_COLUMNS}`} aria-hidden="true">
+              <span>User</span>
+              <span>Role</span>
+              <span>Joined</span>
+              <span>Actions</span>
+            </div>
+            <ul className="grid min-w-0 gap-2 lg:gap-0" aria-label="Workspace members" role="list">
+              {members.map((member) => {
+                const displayName = member.displayName || member.username
+                const isSelf = currentUserId !== undefined && String(member.id) === String(currentUserId)
+                const isBusy = busyUserId === member.id
+                const canRemove = isOwner || (isModerator && member.role === 'MEMBER')
+
+                return (
+                  <li
+                    key={member.id}
+                    className={`grid min-w-0 items-center gap-3 rounded-md border border-foreground/10 p-3 sm:grid-cols-[minmax(0,1fr)_auto] lg:rounded-none lg:border-x-0 lg:border-b-0 ${MEMBER_COLUMNS}`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        style={{ backgroundColor: member.badgeColor || '#6366F1' }}
+                        className="inline-grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-background"
+                      >
+                        {profileInitials(displayName)}
+                      </span>
+                      <div className="min-w-0 wrap-anywhere">
+                        <p className="font-medium">
+                          {displayName}
+                          {isSelf && <span className="ml-1.5 text-xs text-muted">(you)</span>}
+                        </p>
+                        <p className="text-xs text-muted">@{member.username}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm sm:flex-col lg:contents">
+                      <p className={member.role === 'OWNER' ? 'text-primary' : 'text-muted'}>
+                        <span className="sr-only">Role: </span>
+                        {ROLE_LABELS[member.role]}
+                      </p>
+                      <p className="text-muted">
+                        <span className="lg:sr-only">Joined </span>
+                        {formatJoinedDate(member.joinedAt)}
+                      </p>
+                    </div>
+
+                    <div className="min-w-0 sm:col-span-2 lg:col-span-1">
+                      {member.role === 'OWNER' ? (
+                        <span className="text-xs text-muted">Workspace owner</span>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-2 py-1">
+                          {isOwner && (
+                            <select
+                              aria-label={`Role for ${displayName}`}
+                              value={member.role}
+                              disabled={isBusy}
+                              className={ROLE_SELECT}
+                              onChange={(event) => {
+                                const nextRole: AssignableWorkspaceRole =
+                                  event.target.value === 'MODERATOR' ? 'MODERATOR' : 'MEMBER'
+                                void handleRoleChange(member, nextRole)
+                              }}
+                            >
+                              <option value="MEMBER">Member</option>
+                              <option value="MODERATOR">Moderator</option>
+                            </select>
+                          )}
+                          {canRemove && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              className={`${CONTROL} inline-flex cursor-pointer items-center gap-1.5 text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50`}
+                              onClick={() => void handleRemoveMember(member)}
+                            >
+                              <Trash2 className="size-3.5" aria-hidden="true" />
+                              {isBusy ? 'Removing…' : 'Remove'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
       </section>
     </div>
   )

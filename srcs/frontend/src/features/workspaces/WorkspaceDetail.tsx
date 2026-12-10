@@ -1,13 +1,24 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import { Link } from 'react-router'
+import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
+import { useAuth } from '@/features/auth/context/useAuth'
+import { parseApiError } from '@/features/auth/api/auth.api'
 import AddTaskDialog from './AddTaskDialog'
 import type { TaskPriority } from './AddTaskDialog'
-import type { WorkspaceItem } from './types/workspace.types'
-import { initialMembers, initialWorkspaceTabs, MEMBER_NAMES } from './workspace-preview-data'
+import { workspacesApi } from './api/workspaces.api'
+import type {
+  UpdatedWorkspaceResult,
+  WorkspaceItem,
+  WorkspaceMember,
+  WorkspaceMemberSummary,
+} from './types/workspace.types'
+import { initialWorkspaceTabs, MEMBER_NAMES } from './workspace-preview-data'
 import { WorkspaceActivity } from './WorkspaceActivity'
 import { WorkspaceChat } from './WorkspaceChat'
 import { WorkspaceFiles } from './WorkspaceFiles'
 import { WorkspaceMembers } from './WorkspaceMembers'
+import { CONTROL, PRIMARY } from './workspace-styles'
 
 const VIEWS = ['Tasks', 'Chat', 'Files', 'Members', 'Activity'] as const
 
@@ -45,20 +56,160 @@ const SAMPLE_TASKS: Record<string, Omit<Task, 'id'>[]> = {
   ],
 }
 
-export default function WorkspaceDetail({ workspace, search }: { workspace: WorkspaceItem; search: string }) {
+function toMemberSummaries(members: WorkspaceMember[]): WorkspaceMemberSummary[] {
+  return members.map((member) => ({
+    id: member.id,
+    name: member.displayName || member.username,
+    badgeColor: member.badgeColor,
+  }))
+}
+
+export default function WorkspaceDetail({
+  workspace,
+  search,
+  onWorkspaceUpdated,
+  onWorkspaceDeleted,
+  onMembersSynced,
+}: {
+  workspace: WorkspaceItem
+  search: string
+  onWorkspaceUpdated?: (updated: UpdatedWorkspaceResult) => void
+  onWorkspaceDeleted?: (workspaceId: string) => void
+  onMembersSynced?: (workspaceId: string, members: WorkspaceMemberSummary[]) => void
+}) {
+  const { user } = useAuth()
   const [view, setView] = useState<typeof VIEWS[number]>('Tasks')
-  const [members, setMembers] = useState(() =>
-    initialMembers(workspace.members.map((member) => member.name)),
-  )
-  const [currentMember] = useState(() => members.find(({ role }) => role === 'Owner')?.name)
+  const [members, setMembers] = useState<WorkspaceMember[]>([])
+  const [membersLoading, setMembersLoading] = useState(true)
+  const [membersError, setMembersError] = useState<string | null>(null)
+  const [membersReloadKey, setMembersReloadKey] = useState(0)
+
   const [tabs, setTabs] = useState(() =>
     initialWorkspaceTabs(workspace.id === 'ws-001' || workspace.name === 'Kitchen'),
   )
   const workspaceDescription = workspace.description ?? ''
 
-  function addActivity(text: string, detail: string) {
+  const [editName, setEditName] = useState(workspace.name)
+  const [editDescription, setEditDescription] = useState(workspace.description ?? '')
+  const [editError, setEditError] = useState<string | null>(null)
+  const [isSavingEdit, setIsSavingEdit] = useState(false)
+  const editDialog = useRef<HTMLDialogElement>(null)
+
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  const addActivity = useCallback((text: string, detail: string) => {
     setTabs((current) => ({ ...current, activity: [{ day: 'Today', text, detail }, ...current.activity] }))
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+
+    workspacesApi
+      .getMembers(workspace.id, controller.signal)
+      .then((list) => {
+        if (!active) return
+        setMembers(list)
+        setMembersError(null)
+        onMembersSynced?.(workspace.id, toMemberSummaries(list))
+      })
+      .catch((err) => {
+        if (!active || controller.signal.aborted) return
+        setMembersError(parseApiError(err).message)
+      })
+      .finally(() => {
+        if (active) setMembersLoading(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [workspace.id, membersReloadKey, onMembersSynced])
+
+  const reloadMembers = useCallback(
+    async (activity?: string) => {
+      try {
+        const list = await workspacesApi.getMembers(workspace.id)
+        setMembers(list)
+        setMembersError(null)
+        onMembersSynced?.(workspace.id, toMemberSummaries(list))
+        if (activity) addActivity(activity, 'Membership changed')
+      } catch (err) {
+        setMembersError(parseApiError(err).message)
+      }
+    },
+    [workspace.id, onMembersSynced, addActivity],
+  )
+
+  const currentRole = user
+    ? members.find((member) => String(member.id) === String(user.id))?.role
+    : undefined
+  const canEditWorkspace = currentRole === 'OWNER' || currentRole === 'MODERATOR'
+  const canDeleteWorkspace = currentRole === 'OWNER'
+
+  function openEditDialog() {
+    setEditName(workspace.name)
+    setEditDescription(workspace.description ?? '')
+    setEditError(null)
+    editDialog.current?.showModal()
   }
+
+  async function handleUpdateWorkspace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canEditWorkspace || isSavingEdit) return
+
+    const trimmedName = editName.trim()
+    const trimmedDescription = editDescription.trim()
+
+    if (trimmedName.length < 2 || trimmedName.length > 150) {
+      setEditError('Workspace name must be between 2 and 150 characters.')
+      return
+    }
+    if (trimmedDescription.length > 2000) {
+      setEditError('Description must not exceed 2000 characters.')
+      return
+    }
+
+    const payload: { name?: string; description?: string } = {}
+    if (trimmedName !== workspace.name) payload.name = trimmedName
+    if (trimmedDescription !== (workspace.description ?? '')) payload.description = trimmedDescription
+
+    if (Object.keys(payload).length === 0) {
+      editDialog.current?.close()
+      return
+    }
+
+    setEditError(null)
+    setIsSavingEdit(true)
+    try {
+      const updated = await workspacesApi.updateWorkspace(workspace.id, payload)
+      onWorkspaceUpdated?.(updated)
+      addActivity(`You updated workspace details`, 'Workspace updated')
+      editDialog.current?.close()
+    } catch (err) {
+      setEditError(parseApiError(err).message)
+    } finally {
+      setIsSavingEdit(false)
+    }
+  }
+
+  async function handleDeleteWorkspace() {
+    if (!canDeleteWorkspace || isDeleting) return
+    if (!window.confirm(`Delete workspace "${workspace.name}"? This cannot be undone.`)) return
+
+    setDeleteError(null)
+    setIsDeleting(true)
+    try {
+      await workspacesApi.deleteWorkspace(workspace.id)
+      onWorkspaceDeleted?.(workspace.id)
+    } catch (err) {
+      setDeleteError(parseApiError(err).message)
+      setIsDeleting(false)
+    }
+  }
+
   const [tasks, setTasks] = useState(() => (SAMPLE_TASKS[workspace.id] ?? []).map((task, id) => ({ ...task, id })))
   const [selectedId, setSelectedId] = useState<number>()
   const taskDialog = useRef<HTMLDialogElement>(null)
@@ -92,19 +243,56 @@ export default function WorkspaceDetail({ workspace, search }: { workspace: Work
     `${title} ${MEMBER_NAMES[assignee] ?? ''}`.toLowerCase().includes(query),
   )
 
+  const memberCount = membersLoading ? workspace.members.length : members.length
+
   return (
     <main className="flex-1 space-y-5 px-4 py-5 sm:px-7">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link to="/workspaces" className="text-sm text-muted hover:text-primary">← All workspaces</Link>
+        <div className="min-w-0">
+          <Link to="/workspaces" className="inline-flex items-center gap-1 text-sm text-muted hover:text-primary">
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            All workspaces
+          </Link>
           <h1 className="mt-2 text-2xl leading-tight font-semibold break-words uppercase">{workspace.name}</h1>
-          <p className="mt-1 text-sm text-muted">{members.length} {members.length === 1 ? 'member' : 'members'} · {workspace.taskCount} {workspace.taskCount === 1 ? 'task' : 'tasks'}</p>
+          <p className="mt-1 text-sm text-muted">
+            {memberCount} {memberCount === 1 ? 'member' : 'members'} · {workspace.taskCount} {workspace.taskCount === 1 ? 'task' : 'tasks'}
+          </p>
           {workspaceDescription && <p className="mt-1 text-sm break-words text-muted">{workspaceDescription}</p>}
         </div>
-        {view === 'Tasks' && <AddTaskDialog onAdd={addTask} />}
-        {view === 'Chat' && <button type="button" className="rounded-md bg-primary px-4 py-2 text-sm text-background" onClick={() => setView('Members')}>View members</button>}
-        {view === 'Activity' && <button type="button" className="rounded-md bg-primary px-4 py-2 text-sm text-background" onClick={() => setView('Tasks')}>View tasks</button>}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {canEditWorkspace && (
+            <button
+              type="button"
+              onClick={openEditDialog}
+              className={`${CONTROL} inline-flex cursor-pointer items-center gap-1.5 hover:bg-foreground/10`}
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+              Edit
+            </button>
+          )}
+          {canDeleteWorkspace && (
+            <button
+              type="button"
+              onClick={() => void handleDeleteWorkspace()}
+              disabled={isDeleting}
+              className={`${CONTROL} inline-flex cursor-pointer items-center gap-1.5 text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" />
+              {isDeleting ? 'Deleting…' : 'Delete'}
+            </button>
+          )}
+          {view === 'Tasks' && <AddTaskDialog onAdd={addTask} />}
+          {view === 'Chat' && <button type="button" className="cursor-pointer rounded-md bg-primary px-4 py-2 text-sm text-background" onClick={() => setView('Members')}>View members</button>}
+          {view === 'Activity' && <button type="button" className="cursor-pointer rounded-md bg-primary px-4 py-2 text-sm text-background" onClick={() => setView('Tasks')}>View tasks</button>}
+        </div>
       </header>
+
+      {deleteError && (
+        <p className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger" role="alert">
+          {deleteError}
+        </p>
+      )}
 
       <div className="flex flex-wrap gap-x-5 border-b border-foreground/15" role="group" aria-label="Workspace views">
         {VIEWS.map((label) => (
@@ -145,7 +333,7 @@ export default function WorkspaceDetail({ workspace, search }: { workspace: Work
       )}
 
       {view === 'Chat' && (
-        <WorkspaceChat name={workspace.name} description={workspaceDescription} memberCount={members.length} messages={tabs.messages} onFiles={() => setView('Files')} onSend={(message) => {
+        <WorkspaceChat name={workspace.name} description={workspaceDescription} memberCount={memberCount} messages={tabs.messages} onFiles={() => setView('Files')} onSend={(message) => {
           setTabs((current) => ({ ...current, messages: [...current.messages, message] }))
           addActivity('You sent a message', 'Chat')
         }} />
@@ -157,11 +345,67 @@ export default function WorkspaceDetail({ workspace, search }: { workspace: Work
         }} />
       )}
       {view === 'Members' && (
-        <WorkspaceMembers members={members} currentMember={currentMember} tasks={tasks} onChange={(nextMembers, activity) => {
-          setMembers(nextMembers)
-          addActivity(activity, 'Membership changed')
-        }} />
+        <WorkspaceMembers
+          workspaceId={workspace.id}
+          members={members}
+          currentUserId={user?.id}
+          isLoading={membersLoading}
+          error={membersError}
+          onRetry={() => {
+            setMembersLoading(true)
+            setMembersReloadKey((prev) => prev + 1)
+          }}
+          onMembersReload={reloadMembers}
+          onMembersChange={(nextMembers, activity) => {
+            setMembers(nextMembers)
+            onMembersSynced?.(workspace.id, toMemberSummaries(nextMembers))
+            addActivity(activity, 'Membership changed')
+          }}
+        />
       )}
+
+      <dialog ref={editDialog} aria-labelledby="edit-workspace-title" className="m-auto w-11/12 max-w-md rounded-xl border border-foreground/20 bg-surface p-5 text-foreground backdrop:bg-black/60">
+        <form className="grid gap-4" onSubmit={handleUpdateWorkspace} noValidate>
+          <h2 id="edit-workspace-title" className="text-xl font-semibold">Edit workspace</h2>
+          <label className="grid gap-1 text-sm">
+            Name
+            <input
+              name="name"
+              required
+              minLength={2}
+              maxLength={150}
+              value={editName}
+              onChange={(event) => setEditName(event.target.value)}
+              className={CONTROL}
+            />
+          </label>
+          <label className="grid gap-1 text-sm">
+            Description
+            <textarea
+              name="description"
+              rows={3}
+              maxLength={2000}
+              value={editDescription}
+              onChange={(event) => setEditDescription(event.target.value)}
+              className={CONTROL}
+            />
+          </label>
+          {editError && (
+            <p className="rounded-md border border-danger/40 bg-danger/10 p-2 text-sm text-danger" role="alert">
+              {editError}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button type="button" className={`${CONTROL} cursor-pointer`} onClick={() => editDialog.current?.close()}>
+              Cancel
+            </button>
+            <button type="submit" disabled={isSavingEdit} className={PRIMARY}>
+              {isSavingEdit ? 'Saving…' : 'Save changes'}
+            </button>
+          </div>
+        </form>
+      </dialog>
+
       <dialog ref={taskDialog} aria-labelledby="task-title" className="m-auto w-11/12 max-w-2xl rounded-xl border border-foreground/15 bg-surface p-5 text-foreground backdrop:bg-black/60 sm:p-6">
         {selectedTask && (
           <>
