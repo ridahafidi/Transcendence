@@ -114,6 +114,7 @@ export const workspacesApi = {
   async createWorkspace(payload: CreateWorkspacePayload): Promise<WorkspaceItem> {
     const { data } = await api.post<RawWorkspacePayload>('/workspaces', payload)
     return unwrapWorkspace(data)
+<<<<<<< HEAD
   },
 
   async updateWorkspace(
@@ -180,5 +181,7 @@ export const workspacesApi = {
     await api.delete(
       `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`,
     )
+=======
+>>>>>>> dev
   },
 }
