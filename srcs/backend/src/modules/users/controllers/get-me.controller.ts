@@ -3,12 +3,7 @@ import { getCurrentUser } from '@/modules/users/services/user.service';
 
 export async function getMe(req: Request, res: Response): Promise<void> {
     try{
-        const userId = req.user?.id;
-
-        if (!userId) {
-            res.status(401).json({ message: 'Authentication required.' });
-            return;
-        }
+        const userId = req.user!.id;
 
         const user = await getCurrentUser(userId);
 

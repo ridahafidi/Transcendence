@@ -92,23 +92,23 @@ export function SignUpPage() {
                 <Button type="submit" variant="primary" disabled={isSubmitting}>
                     {isSubmitting ? 'Creating account...' : 'Sign up'}
                 </Button>
-                <div className="flex items-center justify-between">
-                    <label className="flex gap-2 cursor-pointer items-center">
-                        <input
-                            type="checkbox"
-                            name="terms"
-                            className="h-4 w-4 accent-primary"
-                        />
+                <label className="flex cursor-pointer items-start gap-2">
+                    <input
+                        type="checkbox"
+                        name="terms"
+                        className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                    />
+                    <span>
                         I agree to the{' '}
-                        <a href="/terms" className="text-primary hover:underline">
+                        <a href="/terms" className="whitespace-nowrap text-primary hover:underline">
                             Terms of Service
                         </a>{' '}
                         and{' '}
-                        <a href="/privacy" className="text-primary hover:underline">
+                        <a href="/privacy" className="whitespace-nowrap text-primary hover:underline">
                             Privacy Policy
                         </a>
-                    </label>
-                </div>
+                    </span>
+                </label>
             </form>
             <p className="text-center text-page">or continue with</p>
             <Button

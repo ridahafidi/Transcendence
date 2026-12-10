@@ -14,20 +14,26 @@
     "seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
+    "@repo/shared": "file:shared",
     "argon2": "^0.45.2",
     "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
     "express-session": "^1.19.0",
     "jose": "^6.2.18",
+    "multer": "^2.5.0",
     "pg": "^8.23.1",
-    "tsx": "^4.23.15",
-    "@repo/shared": "file:shared"
+    "tsx": "^4.23.15"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/express-session": "^1.19.0",
+    "@types/multer": "^2.3.0",
     "@types/node": "^22.20.5",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
