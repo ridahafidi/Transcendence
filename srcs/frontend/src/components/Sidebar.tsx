@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { useAuth } from '../features/auth/context/useAuth'
 import { Link } from 'react-router'
 import { Avatar } from './Avatar'
 import { profileInitials } from '../features/settings/profile-preview'
