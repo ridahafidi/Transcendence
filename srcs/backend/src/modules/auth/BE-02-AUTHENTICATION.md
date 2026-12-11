@@ -263,7 +263,7 @@ configured 42 callback URI must match the redirect URI registered in the
 
 For local development, the documented callback is:
 
-`http://localhost:3000/api/v1/auth/42/callback`
+`http://localhost:8080/api/v1/auth/42/callback`
 
 The deployed environment must use its own registered HTTPS callback URI.
 
@@ -511,6 +511,7 @@ sequenceDiagram
     API->>TOK: Create refresh session and access JWT
     TOK-->>API: Transcendence tokens
     API-->>U: Set Transcendence authentication cookies
+    API-->>U: Redirect to the frontend dashboard
 ```
 
 ## 6.2 OAuth steps
@@ -531,6 +532,7 @@ sequenceDiagram
 11. The backend creates a Transcendence refresh-token session.
 12. The backend signs a Transcendence access JWT.
 13. The backend sets the application's authentication cookies.
+14. The backend redirects the browser to the frontend dashboard.
 
 ## 6.3 OAuth state protection
 
