@@ -6,6 +6,7 @@ import { Pagination } from '../components/Pagination'
 import AppShell from '../components/AppShell'
 import WorkspaceDetail from '../features/workspaces/WorkspaceDetail'
 import { workspacesApi } from '../features/workspaces/api/workspaces.api'
+import { refreshWorkspaceData } from '../features/workspaces/refresh-workspace-data'
 import type {
   UpdatedWorkspaceResult,
   WorkspaceFilter,
@@ -105,62 +106,54 @@ export default function WorkspacesPage() {
   }, [search])
 
   useEffect(() => {
-    let active = true
+    if (workspaceId) return
 
-    workspacesApi
-      .getWorkspaces({
-        sort,
-        page,
-        limit: PAGE_LIMIT,
-        search: debouncedSearch || undefined,
-        filter: filter !== 'all' ? filter : undefined,
-      })
-      .then((res) => {
-        if (!active) return
+    return refreshWorkspaceData(async (signal) => {
+      try {
+        const res = await workspacesApi.getWorkspaces({
+          sort,
+          page,
+          limit: PAGE_LIMIT,
+          search: debouncedSearch || undefined,
+          filter: filter !== 'all' ? filter : undefined,
+        }, signal)
+        if (signal.aborted) return
         setWorkspaces(res.workspaces)
         setTotalPages(res.totalPages)
+        if (res.totalPages !== undefined && page > Math.max(1, res.totalPages)) {
+          setPage(Math.max(1, res.totalPages))
+        }
         setError(null)
-        setFetchedKey(listQueryKey)
-      })
-      .catch((err) => {
-        if (!active) return
+      } catch (err) {
+        if (signal.aborted) return
         setError(parseApiError(err).message)
-        setFetchedKey(listQueryKey)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [listQueryKey, sort, page, debouncedSearch, filter])
-
-  const workspaceFromList = workspaceId
-    ? workspaces.find(({ id }) => String(id) === workspaceId)
-    : undefined
+      } finally {
+        if (!signal.aborted) setFetchedKey(listQueryKey)
+      }
+    })
+  }, [workspaceId, listQueryKey, sort, page, debouncedSearch, filter])
 
   useEffect(() => {
-    if (!workspaceId || workspaceFromList || isLoading) return
+    if (!workspaceId) return
 
-    const controller = new AbortController()
-
-    workspacesApi
-      .getWorkspaceById(workspaceId, controller.signal)
-      .then((ws) => {
-        if (controller.signal.aborted) return
+    return refreshWorkspaceData(async (signal) => {
+      try {
+        const ws = await workspacesApi.getWorkspaceById(workspaceId, signal)
+        if (signal.aborted) return
         setDetailState({ id: workspaceId, workspace: ws, notFound: !ws, error: null })
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return
+      } catch (err) {
+        if (signal.aborted) return
         const parsed = parseApiError(err)
-        setDetailState({
+        const accessLost = parsed.status === 403 || parsed.status === 404
+        setDetailState((current) => ({
           id: workspaceId,
-          workspace: null,
+          workspace: !accessLost && current?.id === workspaceId ? current.workspace : null,
           notFound: parsed.status === 404,
           error: parsed.status === 404 ? null : parsed.message,
-        })
-      })
-
-    return () => controller.abort()
-  }, [workspaceId, workspaceFromList, isLoading])
+        }))
+      }
+    })
+  }, [workspaceId, reloadKey])
 
   const query = search.trim().toLowerCase()
   const visibleWorkspaces = workspaces.filter(({ name, description, taskCount }) => {
@@ -188,6 +181,7 @@ export default function WorkspacesPage() {
       setFilter('all')
       setSort('recent')
       setPage(1)
+      setReloadKey((current) => current + 1)
       form.reset()
       createDialog.current?.close()
     } catch (err) {
@@ -198,6 +192,7 @@ export default function WorkspacesPage() {
   }
 
   const handleWorkspaceUpdated = useCallback((updated: UpdatedWorkspaceResult) => {
+    setReloadKey((current) => current + 1)
     setWorkspaces((current) =>
       current.map((item) =>
         item.id === updated.id
@@ -249,12 +244,12 @@ export default function WorkspacesPage() {
 
   const detailForRoute = workspaceId && detailState?.id === workspaceId ? detailState : null
   const detailNotFound = Boolean(detailForRoute?.notFound)
-  const detailLoading = Boolean(workspaceId && !workspaceFromList && (isLoading || !detailForRoute))
+  const detailLoading = Boolean(workspaceId && !detailForRoute)
   const detailError = detailForRoute?.error ?? error
 
   if (workspaceId && detailNotFound) return <ErrorPage code={404} />
 
-  const activeWorkspace = workspaceFromList ?? detailForRoute?.workspace ?? null
+  const activeWorkspace = detailForRoute?.workspace ?? null
   const hasNextPage = totalPages !== undefined ? page < totalPages : workspaces.length >= PAGE_LIMIT
 
   return (
