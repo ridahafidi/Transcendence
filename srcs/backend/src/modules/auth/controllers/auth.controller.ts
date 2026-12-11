@@ -57,9 +57,7 @@ export function handle42Callback(req: Request, res: Response): void {
 
                 setAuthCookies(res, accessToken, refreshSession.token, refreshSession.expiresAt);
 
-                return res.status(200).json({
-                    message: 'Authentication successful',
-                });
+                return res.redirect(new URL('/dashboard', oauthConfig.frontendUrl).toString());
             })
             .catch((error) => {
                 console.error('Error occurred while fetching 42 user profile:', error);
