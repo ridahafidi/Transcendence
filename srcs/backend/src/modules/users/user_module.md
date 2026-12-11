@@ -25,6 +25,7 @@ All endpoints in this module require authentication.
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/api/v1/me` | Retrieve current user's profile |
+| GET | `/api/v1/users/:username` | Retrieve another user's public profile |
 | PATCH | `/api/v1/me` | Update profile information |
 | PATCH | `/api/v1/me/email` | Update email address |
 | PATCH | `/api/v1/me/password` | Update password |
@@ -75,7 +76,21 @@ The response contains public profile and account information, not password hashe
 
 Successful response: `200 OK`.
 
-## 5. Update User Profile
+## 5. Retrieve Another User's Profile
+
+`GET /api/v1/users/:username`
+
+Returns the profile of an active user. The endpoint requires authentication and
+returns public profile fields only; it does not expose the user's email or
+account status.
+
+The response includes the user ID, username, display name, global role, creation
+date, badge color, bio, and avatar file ID.
+
+Successful response: `200 OK`. An unknown or inactive username returns
+`404 Not Found`.
+
+## 6. Update User Profile
 
 `PATCH /api/v1/me`
 
@@ -98,7 +113,7 @@ Successful response: `200 OK`.
 
 Invalid request data returns `400 Bad Request`.
 
-## 6. Update Email Address
+## 7. Update Email Address
 
 `PATCH /api/v1/me/email`
 
@@ -116,7 +131,7 @@ Successful response: `200 OK`.
 
 An email address already associated with another account must be rejected.
 
-## 7. Update Password
+## 8. Update Password
 
 `PATCH /api/v1/me/password`
 
@@ -134,7 +149,7 @@ Successful response: `200 OK`.
 
 Invalid input returns `400 Bad Request`.
 
-## 8. Request Validation
+## 9. Request Validation
 
 The Users module uses the shared validation middleware:
 
@@ -148,7 +163,7 @@ Validation schemas are imported from `@repo/shared`:
 
 This keeps request validation consistent between the backend and other project components that use the shared package.
 
-## 9. Database Responsibilities
+## 10. Database Responsibilities
 
 The Users module interacts with PostgreSQL through its repository layer.
 
@@ -164,7 +179,7 @@ The `users` table stores account and profile information.
 
 The avatar relationship is maintained using `avatar_file_id`, which references the `files` table and is managed by the Files module.
 
-## 10. Error Handling
+## 11. Error Handling
 
 The module uses the shared application error-handling system.
 
@@ -180,7 +195,7 @@ Expected HTTP responses:
 
 Exact responses depend on the controller and shared error middleware implementation.
 
-## 11. Tests
+## 12. Tests
 
 The Users module should be tested at the following levels.
 
@@ -210,7 +225,7 @@ Run:
 
 `npm run check`
 
-## 12. Dependencies
+## 13. Dependencies
 
 The Users module relies on:
 
@@ -220,7 +235,7 @@ The Users module relies on:
 - Existing authentication middleware.
 - Shared application error middleware.
 
-## 13. Current Scope
+## 14. Current Scope
 
 The Users module currently focuses on profile and account management.
 
