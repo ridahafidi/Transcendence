@@ -11,7 +11,15 @@ const KITCHEN_MESSAGES = [
   { author: 'You', time: '09:31', text: 'Thanks! I’ll update the task board after reviewing.' },
 ]
 
-const KITCHEN_FILES = [
+export type SharedFile = {
+  name: string
+  author: string
+  size: string
+  updated: string
+  file?: File
+}
+
+const KITCHEN_FILES: SharedFile[] = [
   { name: 'menu.pdf', author: 'Youssef K.', size: '1.2 MB', updated: 'Today, 09:28' },
   { name: 'schedule.pdf', author: 'Sara Benali', size: '640 KB', updated: 'Yesterday' },
   { name: 'invoice.docx', author: 'Amine L.', size: '86 KB', updated: 'Nov 15, 2026' },
@@ -36,7 +44,6 @@ export function initialMembers(ids: string[]): Member[] {
 }
 
 export type Message = typeof KITCHEN_MESSAGES[number]
-export type SharedFile = typeof KITCHEN_FILES[number]
 export type Activity = typeof KITCHEN_ACTIVITY[number]
 
 export function initialWorkspaceTabs(isKitchen: boolean) {

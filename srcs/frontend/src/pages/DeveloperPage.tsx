@@ -25,7 +25,7 @@ const METHOD_COLORS = {
   DELETE: 'text-danger',
 }
 
-const PANEL = 'min-w-0 rounded-lg border border-foreground/15 bg-surface p-4'
+const PANEL = 'min-w-0 rounded-lg border border-foreground/15 bg-surface p-4 md:[@media(max-height:760px)]:p-2'
 const CONTROL = 'rounded-md border border-foreground/15 bg-foreground/5 px-3 py-2 text-sm'
 const PRIMARY = 'cursor-pointer rounded-md bg-primary px-4 py-2 text-sm font-medium text-background hover:brightness-110'
 const STORAGE_KEY = 'nexa-preview-api-keys'
@@ -83,7 +83,7 @@ export default function DeveloperPage() {
         <input name="q" type="search" required aria-label="Find a user" placeholder="Search people…" className={`w-full ${CONTROL} placeholder:text-muted`} />
       </form>
     }>
-      <main className="flex-1 space-y-4 px-4 py-5 sm:px-7">
+      <main className="flex flex-1 flex-col gap-4 px-4 py-5 sm:px-7 md:[@media(max-height:760px)]:gap-2 md:[@media(max-height:760px)]:py-2 md:[@media(max-height:650px)]:[zoom:0.8]">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold">Developer</h1>
@@ -95,7 +95,7 @@ export default function DeveloperPage() {
           </div>
         </header>
 
-        <dl className="grid gap-3 sm:grid-cols-3">
+        <dl className="grid shrink-0 gap-3 sm:grid-cols-3">
           {[
             { label: 'Requests today (sample)', value: '4,210' },
             { label: 'Planned rate limit', value: '100 / min' },
@@ -112,11 +112,11 @@ export default function DeveloperPage() {
           <h2 className="mb-2 font-medium">API keys</h2>
           <ul className="grid gap-2 md:gap-0" role="list">
             {keys.map((key) => (
-              <li key={key.id} className="grid items-center gap-2 rounded-md border border-foreground/10 p-3 text-sm md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(4rem,0.65fr)_auto] md:rounded-none md:border-x-0 md:border-b-0">
+              <li key={key.id} className="grid items-center gap-2 rounded-md border border-foreground/10 p-3 text-sm md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(4rem,0.65fr)_auto] md:rounded-none md:border-x-0 md:border-b-0 md:[@media(max-height:760px)]:py-1">
                 <span className="wrap-anywhere">{key.name}</span>
                 <code className="text-xs wrap-anywhere text-muted">{key.masked}</code>
                 <span className="text-xs text-muted">Last used: {key.lastUsed}</span>
-                <button type="button" className={`${CONTROL} justify-self-start cursor-pointer border-danger/50 text-danger`} aria-label={`Revoke ${key.name}`} onClick={() => revokeKey(key)}>Revoke</button>
+                <button type="button" className={`${CONTROL} justify-self-start cursor-pointer border-danger/50 text-danger md:[@media(max-height:760px)]:py-1`} aria-label={`Revoke ${key.name}`} onClick={() => revokeKey(key)}>Revoke</button>
               </li>
             ))}
           </ul>
@@ -124,10 +124,10 @@ export default function DeveloperPage() {
           {message && !newKey && <p className="mt-2 text-sm text-muted" role="status">{message}</p>}
         </section>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
-          <section className={PANEL}>
+        <div className="flex flex-col gap-4 md:flex-1 md:flex-row md:[@media(max-height:760px)]:gap-2">
+          <section className={`${PANEL} flex flex-col md:flex-[1.8]`}>
             <h2 className="mb-3 font-medium">Planned public API endpoints</h2>
-            <ul className="grid gap-2" role="list">
+            <ul className="flex flex-1 flex-col justify-evenly gap-2 lg:[@media(max-height:760px)]:grid lg:[@media(max-height:760px)]:grid-cols-2 lg:[@media(max-height:760px)]:content-evenly" role="list">
               {ENDPOINTS.map(([method, path]) => (
                 <li key={`${method} ${path}`} className="flex items-start gap-3 text-sm">
                   <span className={`w-16 shrink-0 rounded-full bg-foreground/5 px-2 py-1 text-center text-xs ${METHOD_COLORS[method]}`}>{method}</span>
@@ -137,9 +137,9 @@ export default function DeveloperPage() {
             </ul>
             <p className="mt-3 text-xs text-muted">Swagger UI is planned at <code>/api/docs</code>.</p>
           </section>
-          <section className={PANEL}>
+          <section className={`${PANEL} flex flex-col md:flex-1`}>
             <h2 className="mb-3 font-medium">Planned API rules</h2>
-            <ul className="grid gap-2 text-sm text-muted" role="list">
+            <ul className="flex flex-1 flex-col justify-evenly gap-2 text-sm text-muted" role="list">
               <li>Send the key in the <code className="text-foreground">X-API-Key</code> header.</li>
               <li>The full key is shown once and stored on the server as a hash.</li>
               <li>Rate limits apply per key. Excess requests return HTTP 429.</li>
