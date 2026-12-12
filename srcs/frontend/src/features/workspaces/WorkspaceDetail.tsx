@@ -7,7 +7,6 @@ import { parseApiError } from '@/features/auth/api/auth.api'
 import AddTaskDialog from './AddTaskDialog'
 import type { TaskPriority } from './AddTaskDialog'
 import { workspacesApi } from './api/workspaces.api'
-import { refreshWorkspaceData } from './refresh-workspace-data'
 import type {
   UpdatedWorkspaceResult,
   WorkspaceItem,
@@ -103,19 +102,31 @@ export default function WorkspaceDetail({
     setTabs((current) => ({ ...current, activity: [{ day: 'Today', text, detail }, ...current.activity] }))
   }, [])
 
-  useEffect(() => refreshWorkspaceData(async (signal) => {
-    try {
-      const list = await workspacesApi.getMembers(workspace.id, signal)
-      if (signal.aborted) return
-      setMembers(list)
-      setMembersError(null)
-      onMembersSynced?.(workspace.id, toMemberSummaries(list))
-    } catch (err) {
-      if (!signal.aborted) setMembersError(parseApiError(err).message)
-    } finally {
-      if (!signal.aborted) setMembersLoading(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+
+    workspacesApi
+      .getMembers(workspace.id, controller.signal)
+      .then((list) => {
+        if (!active) return
+        setMembers(list)
+        setMembersError(null)
+        onMembersSynced?.(workspace.id, toMemberSummaries(list))
+      })
+      .catch((err) => {
+        if (!active || controller.signal.aborted) return
+        setMembersError(parseApiError(err).message)
+      })
+      .finally(() => {
+        if (active) setMembersLoading(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
     }
-  }), [workspace.id, membersReloadKey, onMembersSynced])
+  }, [workspace.id, membersReloadKey, onMembersSynced])
 
   const reloadMembers = useCallback(
     async (activity?: string) => {
@@ -124,7 +135,6 @@ export default function WorkspaceDetail({
         setMembers(list)
         setMembersError(null)
         onMembersSynced?.(workspace.id, toMemberSummaries(list))
-        setMembersReloadKey((prev) => prev + 1)
         if (activity) addActivity(activity, 'Membership changed')
       } catch (err) {
         setMembersError(parseApiError(err).message)
@@ -347,7 +357,6 @@ export default function WorkspaceDetail({
           }}
           onMembersReload={reloadMembers}
           onMembersChange={(nextMembers, activity) => {
-            setMembersReloadKey((prev) => prev + 1)
             setMembers(nextMembers)
             onMembersSynced?.(workspace.id, toMemberSummaries(nextMembers))
             addActivity(activity, 'Membership changed')
