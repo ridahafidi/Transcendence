@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import AppShell from '../components/AppShell'
@@ -20,6 +20,8 @@ const SAMPLE_THREADS: Threads = {
 
 const THREADS_KEY = 'nexa-preview-direct-messages'
 const INPUT = 'w-full rounded-md border border-foreground/10 bg-foreground/5 px-3 py-2 text-sm placeholder:text-muted'
+const DESKTOP_CHAT_LAYOUT = 'lg:h-dvh lg:[&>div]:h-full lg:[&>div]:grid-rows-[minmax(0,1fr)] lg:[&>div>div:last-child]:min-h-0'
+const OPEN_CHAT_LAYOUT = 'h-dvh [&>div]:h-full md:[&>div]:grid-rows-[minmax(0,1fr)] [&>div>div:last-child]:min-h-0 max-md:[&>div>div:last-child]:h-full'
 
 function readThreads(): Threads {
   try {
@@ -43,6 +45,7 @@ export default function MessagesPage() {
   const [friends] = useState(readFriends)
   const [threads, setThreads] = useState(readThreads)
   const [search, setSearch] = useState('')
+  const history = useRef<HTMLUListElement>(null)
   const recentConversations = PEOPLE.filter(({ username }) => friends.includes(username))
     .sort((first, second) => lastMessageTime(second.username) - lastMessageTime(first.username))
 
@@ -59,11 +62,17 @@ export default function MessagesPage() {
   const draftText = draft.recipient === recipient ? draft.text : ''
   const currentPerson = PEOPLE.find(({ username }) => username === recipient)
   const messages = recipient ? threads[recipient] ?? [] : []
+  const newestMessageId = messages.at(-1)?.id
   const query = search.trim().toLowerCase()
   const conversations = recentConversations.filter(({ username, name }) =>
     (threads[username]?.length || recipient === username) &&
     `${name} ${username}`.toLowerCase().includes(query),
   )
+
+  useLayoutEffect(() => {
+    const list = history.current
+    if (list) list.scrollTop = list.scrollHeight
+  }, [recipient, mobileThreadOpen, newestMessageId])
 
   function selectConversation(username: string) {
     const next = new URLSearchParams(params)
@@ -93,17 +102,18 @@ export default function MessagesPage() {
   }
 
   return (
+    <div className={mobileThreadOpen ? OPEN_CHAT_LAYOUT : DESKTOP_CHAT_LAYOUT}>
     <AppShell activePage="/messages" search={
       <input type="search" aria-label="Search conversations" placeholder="Search conversations…" className={`${INPUT} max-w-xs ${mobileThreadOpen ? 'hidden lg:block' : ''}`} value={search} onChange={(event) => setSearch(event.target.value)} />
     }>
-      <main className="flex flex-1 flex-col gap-4 px-4 py-5 sm:px-7">
+      <main className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-5 sm:px-7 lg:[@media(max-height:760px)]:gap-2 lg:[@media(max-height:760px)]:py-2">
         <header className={mobileThreadOpen ? 'hidden lg:block' : undefined}>
           <h1 className="text-2xl font-semibold">Messages</h1>
           <p className="text-sm text-muted">Direct messages with your friends</p>
         </header>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(12rem,1fr)_minmax(0,2.4fr)]">
-          <aside aria-label="Conversations" className={`rounded-lg border border-foreground/10 bg-surface p-3 ${mobileThreadOpen ? 'hidden lg:block' : ''}`}>
+        <div className={`flex min-h-0 flex-1 flex-col gap-4 lg:flex-row ${mobileThreadOpen ? 'h-0' : 'lg:h-0'}`}>
+          <aside aria-label="Conversations" className={`min-w-0 rounded-lg border border-foreground/10 bg-surface p-3 lg:flex-1 lg:overflow-y-auto ${mobileThreadOpen ? 'hidden lg:block' : ''}`}>
             <ul className="grid gap-1" role="list">
               {conversations.map((person) => {
                 const lastMessage = threads[person.username]?.at(-1)
@@ -130,10 +140,10 @@ export default function MessagesPage() {
             <a href="/friends" className="mt-4 inline-block px-2 text-sm text-muted underline hover:text-primary">Start a chat from Friends</a>
           </aside>
 
-          <section id="direct-message-thread" aria-label="Direct message thread" className={`min-h-96 min-w-0 flex-col rounded-lg border border-foreground/10 bg-surface ${mobileThreadOpen ? 'flex' : 'hidden lg:flex'}`}>
+          <section id="direct-message-thread" aria-label="Direct message thread" className={`min-h-0 min-w-0 flex-1 flex-col rounded-lg border border-foreground/10 bg-surface lg:flex-[2.4] ${mobileThreadOpen ? 'flex' : 'hidden lg:flex'}`}>
             {currentPerson ? (
               <>
-                <header className="flex items-center gap-3 border-b border-foreground/10 p-4">
+                <header className="flex shrink-0 items-center gap-3 border-b border-foreground/10 p-4">
                   <button type="button" aria-label="Back to conversations" onClick={showConversations}
                     className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-md text-xl hover:bg-foreground/10 lg:hidden">
                     <span aria-hidden="true">←</span>
@@ -145,7 +155,7 @@ export default function MessagesPage() {
                   </div>
                 </header>
 
-                <ul className="grid max-h-96 flex-1 content-start gap-3 overflow-y-auto p-4 md:max-h-none md:overflow-visible" aria-label="Messages" role="list">
+                <ul ref={history} tabIndex={0} className="relative grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-y-contain p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary" aria-label="Message history" role="list">
                   {messages.map(({ id, text, fromMe }) => (
                     <li key={id} className={`w-fit max-w-[85%] rounded-md px-3 py-2 text-sm wrap-anywhere ${fromMe ? 'ml-auto bg-primary text-background' : 'bg-foreground/5'}`}>
                       <span className="sr-only">{fromMe ? 'You' : currentPerson.name}: </span>{text}
@@ -154,7 +164,7 @@ export default function MessagesPage() {
                   {messages.length === 0 && <li className="text-sm text-muted">No messages yet.</li>}
                 </ul>
 
-                <form className="flex gap-3 p-4" onSubmit={sendMessage}>
+                <form className="flex shrink-0 gap-3 p-4" onSubmit={sendMessage}>
                   <input aria-label="Type a message" maxLength={1000} value={draftText} onChange={(event) => setDraft({ recipient, text: event.target.value })} placeholder="Type a message…" className={`${INPUT} min-w-0`} />
                   <button type="submit" disabled={!draftText.trim()} className="cursor-pointer rounded-md bg-primary px-4 text-sm font-semibold text-background disabled:cursor-not-allowed disabled:opacity-50">Send</button>
                 </form>
@@ -166,5 +176,6 @@ export default function MessagesPage() {
         </div>
       </main>
     </AppShell>
+    </div>
   )
 }
