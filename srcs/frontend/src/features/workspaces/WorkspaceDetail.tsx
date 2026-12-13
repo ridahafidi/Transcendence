@@ -1,19 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
-import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Calendar, Pencil, RefreshCw, Trash2, X } from 'lucide-react'
 import { useAuth } from '@/features/auth/context/useAuth'
 import { parseApiError } from '@/features/auth/api/auth.api'
+import { Modal } from '../../components/Modal'
+import { ProgressBar } from '../../components/ProgressBar'
+import { Select } from '../../components/Select'
 import AddTaskDialog from './AddTaskDialog'
-import type { TaskPriority } from './AddTaskDialog'
-import { workspacesApi } from './api/workspaces.api'
+import { calculateTaskProgress, workspacesApi } from './api/workspaces.api'
 import type {
+  CreateTaskPayload,
+  TaskPriority,
+  TaskStatus,
+  UpdateTaskPayload,
   UpdatedWorkspaceResult,
   WorkspaceItem,
   WorkspaceMember,
   WorkspaceMemberSummary,
+  WorkspaceTask,
 } from './types/workspace.types'
-import { initialWorkspaceTabs, MEMBER_NAMES } from './workspace-preview-data'
+import { initialWorkspaceTabs } from './workspace-preview-data'
 import { WorkspaceActivity } from './WorkspaceActivity'
 import { WorkspaceChat } from './WorkspaceChat'
 import { WorkspaceFiles } from './WorkspaceFiles'
@@ -22,38 +29,37 @@ import { CONTROL, PRIMARY } from './workspace-styles'
 
 const VIEWS = ['Tasks', 'Chat', 'Files', 'Members', 'Activity'] as const
 
-const STATUS_COLUMNS = ['To do', 'In progress', 'Done'] as const
+const STATUS_COLUMNS: { value: TaskStatus; label: string }[] = [
+  { value: 'TODO', label: 'To do' },
+  { value: 'IN_PROGRESS', label: 'In progress' },
+  { value: 'DONE', label: 'Done' },
+]
 
-type Task = {
-  id: number
-  title: string
-  description: string
-  status: typeof STATUS_COLUMNS[number]
-  priority: TaskPriority
-  assignee: string
+const STATUS_LABELS: Record<TaskStatus, string> = {
+  TODO: 'To do',
+  IN_PROGRESS: 'In progress',
+  DONE: 'Done',
 }
 
-const PRIORITY_COLORS = {
-  High: 'text-danger',
-  Medium: 'text-primary',
-  Low: 'text-emerald-400',
+const PRIORITY_OPTIONS: { value: TaskPriority; label: string }[] = [
+  { value: 'URGENT', label: 'Urgent' },
+  { value: 'HIGH', label: 'High' },
+  { value: 'MEDIUM', label: 'Medium' },
+  { value: 'LOW', label: 'Low' },
+]
+
+const PRIORITY_LABELS: Record<TaskPriority, string> = {
+  URGENT: 'Urgent',
+  HIGH: 'High',
+  MEDIUM: 'Medium',
+  LOW: 'Low',
 }
 
-const SAMPLE_TASKS: Record<string, Omit<Task, 'id'>[]> = {
-  'ws-001': [
-    { title: 'Order supplies', description: 'Check the stock list and order the supplies needed for this week’s kitchen prep.', status: 'To do', priority: 'High', assignee: 'SM' },
-    { title: 'Clean freezer', description: 'Empty and sanitize the freezer, then put labeled items back in their assigned sections.', status: 'To do', priority: 'Low', assignee: 'YK' },
-    { title: 'Update menu prices', description: 'Review ingredient costs and update the prices on the menu.', status: 'To do', priority: 'Medium', assignee: 'AL' },
-    { title: 'Prep weekly menu', description: 'Draft the weekly menu and confirm ingredients and preparation times with the kitchen team.', status: 'In progress', priority: 'High', assignee: 'SM' },
-    { title: 'Inventory check', description: 'Count the ingredients in storage and note any items that need to be reordered.', status: 'In progress', priority: 'Medium', assignee: 'YK' },
-    { title: 'Train new cook', description: 'Walk the new cook through the prep stations, opening checklist, and safety procedures.', status: 'Done', priority: 'Medium', assignee: 'AL' },
-    { title: 'Fix oven timer', description: 'Check the oven timer and test it after the repair.', status: 'Done', priority: 'Low', assignee: 'SM' },
-  ],
-  'ws-002': [
-    { title: 'Update the floor plan', description: 'Review seating capacity and update the floor plan for the next service.', status: 'To do', priority: 'Medium', assignee: 'AL' },
-    { title: 'Prepare the shift schedule', description: 'Confirm availability and publish the next shift schedule.', status: 'In progress', priority: 'High', assignee: 'SM' },
-    { title: 'Review customer feedback', description: 'Read recent feedback and summarize the issues the team should address.', status: 'Done', priority: 'Low', assignee: 'YK' },
-  ],
+const PRIORITY_COLORS: Record<TaskPriority, string> = {
+  URGENT: 'font-semibold text-danger',
+  HIGH: 'text-danger',
+  MEDIUM: 'text-primary',
+  LOW: 'text-emerald-400',
 }
 
 function toMemberSummaries(members: WorkspaceMember[]): WorkspaceMemberSummary[] {
@@ -64,31 +70,97 @@ function toMemberSummaries(members: WorkspaceMember[]): WorkspaceMemberSummary[]
   }))
 }
 
+function toDatetimeLocal(isoString: string | null): string {
+  if (!isoString) return ''
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function formatDueDate(isoString: string | null): string {
+  if (!isoString) return 'No due date'
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+interface TaskEditDraft {
+  title: string
+  description: string
+  priority: TaskPriority
+  status: TaskStatus
+  assigneeId: string
+  dueDate: string
+}
+
+function draftFromTask(task: WorkspaceTask): TaskEditDraft {
+  return {
+    title: task.title,
+    description: task.description ?? '',
+    priority: task.priority,
+    status: task.status,
+    assigneeId: task.assignee?.id ?? '',
+    dueDate: toDatetimeLocal(task.dueDate),
+  }
+}
+
 export default function WorkspaceDetail({
   workspace,
   search,
   onWorkspaceUpdated,
   onWorkspaceDeleted,
   onMembersSynced,
+  onTaskStatsSynced,
 }: {
   workspace: WorkspaceItem
   search: string
   onWorkspaceUpdated?: (updated: UpdatedWorkspaceResult) => void
   onWorkspaceDeleted?: (workspaceId: string) => void
   onMembersSynced?: (workspaceId: string, members: WorkspaceMemberSummary[]) => void
+  onTaskStatsSynced?: (
+    workspaceId: string,
+    taskCount: number,
+    doneTaskCount: number,
+    progressPercentage: number,
+  ) => void
 }) {
   const { user } = useAuth()
   const [view, setView] = useState<typeof VIEWS[number]>('Tasks')
+
+  // Members state
   const [members, setMembers] = useState<WorkspaceMember[]>([])
   const [membersLoading, setMembersLoading] = useState(true)
   const [membersError, setMembersError] = useState<string | null>(null)
   const [membersReloadKey, setMembersReloadKey] = useState(0)
+
+  // Tasks state
+  const [tasks, setTasks] = useState<WorkspaceTask[]>([])
+  const [tasksLoading, setTasksLoading] = useState(true)
+  const [tasksError, setTasksError] = useState<string | null>(null)
+  const [tasksReloadKey, setTasksReloadKey] = useState(0)
+
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
+  const [taskDraft, setTaskDraft] = useState<TaskEditDraft | null>(null)
+  const [isUpdatingTask, setIsUpdatingTask] = useState(false)
+  const [isDeletingTask, setIsDeletingTask] = useState(false)
+  const [confirmingTaskDelete, setConfirmingTaskDelete] = useState(false)
+  const [taskActionError, setTaskActionError] = useState<string | null>(null)
+  const [taskConflict, setTaskConflict] = useState(false)
+  const taskDialog = useRef<HTMLDialogElement>(null)
 
   const [tabs, setTabs] = useState(() =>
     initialWorkspaceTabs(workspace.id === 'ws-001' || workspace.name === 'Kitchen'),
   )
   const workspaceDescription = workspace.description ?? ''
 
+  // Edit / delete workspace state
   const [editName, setEditName] = useState(workspace.name)
   const [editDescription, setEditDescription] = useState(workspace.description ?? '')
   const [editError, setEditError] = useState<string | null>(null)
@@ -97,11 +169,26 @@ export default function WorkspaceDetail({
 
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const deleteWorkspaceDialog = useRef<HTMLDialogElement>(null)
 
   const addActivity = useCallback((text: string, detail: string) => {
     setTabs((current) => ({ ...current, activity: [{ day: 'Today', text, detail }, ...current.activity] }))
   }, [])
 
+  const syncStats = useCallback(
+    (nextTasks: WorkspaceTask[]) => {
+      const stats = calculateTaskProgress(nextTasks)
+      onTaskStatsSynced?.(
+        workspace.id,
+        stats.taskCount,
+        stats.doneTaskCount,
+        stats.progressPercentage,
+      )
+    },
+    [workspace.id, onTaskStatsSynced],
+  )
+
+  // Fetch workspace members
   useEffect(() => {
     const controller = new AbortController()
     let active = true
@@ -128,6 +215,33 @@ export default function WorkspaceDetail({
     }
   }, [workspace.id, membersReloadKey, onMembersSynced])
 
+  // Fetch workspace tasks
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+
+    workspacesApi
+      .getTasks(workspace.id, controller.signal)
+      .then((list) => {
+        if (!active) return
+        setTasks(list)
+        setTasksError(null)
+        syncStats(list)
+      })
+      .catch((err) => {
+        if (!active || controller.signal.aborted) return
+        setTasksError(parseApiError(err).message)
+      })
+      .finally(() => {
+        if (active) setTasksLoading(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [workspace.id, tasksReloadKey, syncStats])
+
   const reloadMembers = useCallback(
     async (activity?: string) => {
       try {
@@ -142,6 +256,32 @@ export default function WorkspaceDetail({
     },
     [workspace.id, onMembersSynced, addActivity],
   )
+
+  const refreshTasksAndModal = useCallback(async () => {
+    setTasksLoading(true)
+    try {
+      const list = await workspacesApi.getTasks(workspace.id)
+      setTasks(list)
+      setTasksError(null)
+      syncStats(list)
+      setTaskConflict(false)
+      setTaskActionError(null)
+      if (selectedTaskId) {
+        const refreshed = list.find((task) => task.id === selectedTaskId)
+        if (refreshed) {
+          setTaskDraft(draftFromTask(refreshed))
+        } else {
+          setSelectedTaskId(null)
+          setTaskDraft(null)
+          taskDialog.current?.close()
+        }
+      }
+    } catch (err) {
+      setTasksError(parseApiError(err).message)
+    } finally {
+      setTasksLoading(false)
+    }
+  }, [workspace.id, selectedTaskId, syncStats])
 
   const currentRole = user
     ? members.find((member) => String(member.id) === String(user.id))?.role
@@ -186,7 +326,7 @@ export default function WorkspaceDetail({
     try {
       const updated = await workspacesApi.updateWorkspace(workspace.id, payload)
       onWorkspaceUpdated?.(updated)
-      addActivity(`You updated workspace details`, 'Workspace updated')
+      addActivity('You updated workspace details', 'Workspace updated')
       editDialog.current?.close()
     } catch (err) {
       setEditError(parseApiError(err).message)
@@ -195,14 +335,20 @@ export default function WorkspaceDetail({
     }
   }
 
+  function openDeleteWorkspaceDialog() {
+    if (!canDeleteWorkspace) return
+    setDeleteError(null)
+    deleteWorkspaceDialog.current?.showModal()
+  }
+
   async function handleDeleteWorkspace() {
     if (!canDeleteWorkspace || isDeleting) return
-    if (!window.confirm(`Delete workspace "${workspace.name}"? This cannot be undone.`)) return
 
     setDeleteError(null)
     setIsDeleting(true)
     try {
       await workspacesApi.deleteWorkspace(workspace.id)
+      deleteWorkspaceDialog.current?.close()
       onWorkspaceDeleted?.(workspace.id)
     } catch (err) {
       setDeleteError(parseApiError(err).message)
@@ -210,40 +356,154 @@ export default function WorkspaceDetail({
     }
   }
 
-  const [tasks, setTasks] = useState(() => (SAMPLE_TASKS[workspace.id] ?? []).map((task, id) => ({ ...task, id })))
-  const [selectedId, setSelectedId] = useState<number>()
-  const taskDialog = useRef<HTMLDialogElement>(null)
-  const selectedTask = tasks.find(({ id }) => id === selectedId)
-  const previousStatus = selectedTask?.status === 'Done' ? 'In progress' : 'To do'
-  const nextStatus = selectedTask?.status === 'To do' ? 'In progress' : 'Done'
+  // Task CRUD handlers
+  const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null
+  const previousStatus: TaskStatus = selectedTask?.status === 'DONE' ? 'IN_PROGRESS' : 'TODO'
+  const nextStatus: TaskStatus = selectedTask?.status === 'TODO' ? 'IN_PROGRESS' : 'DONE'
+  const canDeleteSelectedTask = Boolean(
+    selectedTask &&
+      (currentRole === 'OWNER' ||
+        currentRole === 'MODERATOR' ||
+        (user && String(selectedTask.createdBy) === String(user.id))),
+  )
 
-  function openTask(id: number) {
-    setSelectedId(id)
+  function openTask(task: WorkspaceTask) {
+    setSelectedTaskId(task.id)
+    setTaskDraft(draftFromTask(task))
+    setTaskActionError(null)
+    setTaskConflict(false)
+    setConfirmingTaskDelete(false)
     taskDialog.current?.showModal()
   }
 
-  function addTask(draft: Pick<Task, 'title' | 'description' | 'priority'>) {
-    setTasks((current) => [
-      ...current,
-      { ...draft, id: current.length, status: 'To do', assignee: '' },
-    ])
-    addActivity(`You created ${draft.title}`, 'Task added')
+  async function handleCreateTask(payload: CreateTaskPayload) {
+    const created = await workspacesApi.createTask(workspace.id, payload)
+    const nextTasks = [created, ...tasks]
+    setTasks(nextTasks)
+    syncStats(nextTasks)
+    addActivity(`You created "${created.title}"`, 'Task added')
   }
 
-  function moveTask(status: Task['status']) {
-    if (!selectedTask || selectedTask.status === status) return
-    setTasks((current) => current.map((task) =>
-      task.id === selectedTask.id ? { ...task, status } : task,
-    ))
-    addActivity(`You moved ${selectedTask.title} to ${status}`, 'Task status changed')
+  async function applyTaskUpdate(payload: UpdateTaskPayload, activityText: string) {
+    if (!selectedTask || isUpdatingTask) return
+
+    setTaskActionError(null)
+    setTaskConflict(false)
+    setIsUpdatingTask(true)
+    try {
+      const updated = await workspacesApi.updateTask(workspace.id, selectedTask.id, payload)
+      const nextTasks = tasks.map((item) => (item.id === updated.id ? updated : item))
+      setTasks(nextTasks)
+      setTaskDraft(draftFromTask(updated))
+      syncStats(nextTasks)
+      addActivity(activityText, 'Task updated')
+    } catch (err) {
+      const parsed = parseApiError(err)
+      setTaskActionError(parsed.message)
+      if (parsed.status === 409) {
+        setTaskConflict(true)
+      }
+    } finally {
+      setIsUpdatingTask(false)
+    }
+  }
+
+  async function handleSaveTaskEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedTask || !taskDraft || isUpdatingTask) return
+
+    const trimmedTitle = taskDraft.title.trim()
+    const trimmedDescription = taskDraft.description.trim()
+
+    if (!trimmedTitle || trimmedTitle.length > 200) {
+      setTaskActionError('Title must be between 1 and 200 characters.')
+      return
+    }
+    if (trimmedDescription.length > 5000) {
+      setTaskActionError('Description must not exceed 5000 characters.')
+      return
+    }
+
+    let nextDueDate: string | null = null
+    if (taskDraft.dueDate) {
+      const parsed = new Date(taskDraft.dueDate)
+      if (Number.isNaN(parsed.getTime())) {
+        setTaskActionError('Please enter a valid due date.')
+        return
+      }
+      nextDueDate = parsed.toISOString()
+    }
+
+    const payload: UpdateTaskPayload = { version: selectedTask.version }
+    if (trimmedTitle !== selectedTask.title) payload.title = trimmedTitle
+    if ((trimmedDescription || null) !== (selectedTask.description ?? null)) {
+      payload.description = trimmedDescription || null
+    }
+    if (taskDraft.priority !== selectedTask.priority) payload.priority = taskDraft.priority
+    if (taskDraft.status !== selectedTask.status) payload.status = taskDraft.status
+    if ((taskDraft.assigneeId || null) !== (selectedTask.assignee?.id ?? null)) {
+      payload.assigneeId = taskDraft.assigneeId || null
+    }
+    if (toDatetimeLocal(selectedTask.dueDate) !== taskDraft.dueDate) {
+      payload.dueDate = nextDueDate
+    }
+
+    if (Object.keys(payload).length <= 1) {
+      taskDialog.current?.close()
+      return
+    }
+
+    await applyTaskUpdate(payload, `You updated "${trimmedTitle}"`)
+  }
+
+  async function handleMoveTask(status: TaskStatus) {
+    if (!selectedTask || selectedTask.status === status || isUpdatingTask) return
+    await applyTaskUpdate(
+      { status, version: selectedTask.version },
+      `You moved "${selectedTask.title}" to ${STATUS_LABELS[status]}`,
+    )
+  }
+
+  async function handleDeleteTask() {
+    if (!selectedTask || !canDeleteSelectedTask || isDeletingTask) return
+
+    setTaskActionError(null)
+    setIsDeletingTask(true)
+    try {
+      await workspacesApi.deleteTask(workspace.id, selectedTask.id)
+      const nextTasks = tasks.filter((item) => item.id !== selectedTask.id)
+      setTasks(nextTasks)
+      syncStats(nextTasks)
+      addActivity(`You deleted "${selectedTask.title}"`, 'Task deleted')
+      setConfirmingTaskDelete(false)
+      setSelectedTaskId(null)
+      setTaskDraft(null)
+      taskDialog.current?.close()
+    } catch (err) {
+      setTaskActionError(parseApiError(err).message)
+    } finally {
+      setIsDeletingTask(false)
+    }
   }
 
   const query = search.trim().toLowerCase()
-  const visibleTasks = tasks.filter(({ title, assignee }) =>
-    `${title} ${MEMBER_NAMES[assignee] ?? ''}`.toLowerCase().includes(query),
-  )
+  const visibleTasks = tasks.filter((task) => {
+    if (!query) return true
+    const assigneeText = task.assignee
+      ? `${task.assignee.displayName ?? ''} ${task.assignee.username}`
+      : ''
+    return `${task.title} ${task.description ?? ''} ${assigneeText} ${PRIORITY_LABELS[task.priority]}`
+      .toLowerCase()
+      .includes(query)
+  })
 
   const memberCount = membersLoading ? workspace.members.length : members.length
+  const liveStats = calculateTaskProgress(tasks)
+  const taskCount = tasksLoading ? workspace.taskCount : liveStats.taskCount
+  const doneCount = tasksLoading ? (workspace.doneTaskCount ?? 0) : liveStats.doneTaskCount
+  const progressPercentage = tasksLoading
+    ? workspace.progressPercentage
+    : liveStats.progressPercentage
 
   return (
     <main className="flex-1 space-y-5 px-4 py-5 sm:px-7">
@@ -255,9 +515,18 @@ export default function WorkspaceDetail({
           </Link>
           <h1 className="mt-2 text-2xl leading-tight font-semibold break-words uppercase">{workspace.name}</h1>
           <p className="mt-1 text-sm text-muted">
-            {memberCount} {memberCount === 1 ? 'member' : 'members'} · {workspace.taskCount} {workspace.taskCount === 1 ? 'task' : 'tasks'}
+            {memberCount} {memberCount === 1 ? 'member' : 'members'} · {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
           </p>
           {workspaceDescription && <p className="mt-1 text-sm break-words text-muted">{workspaceDescription}</p>}
+          <div className="mt-3 max-w-sm">
+            <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted">
+              <span>
+                Task progress{!tasksLoading && taskCount > 0 ? ` (${doneCount}/${taskCount} done)` : ''}
+              </span>
+              <span className="font-medium text-foreground">{progressPercentage}%</span>
+            </div>
+            <ProgressBar value={progressPercentage} label={`${workspace.name} task progress`} />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -274,7 +543,7 @@ export default function WorkspaceDetail({
           {canDeleteWorkspace && (
             <button
               type="button"
-              onClick={() => void handleDeleteWorkspace()}
+              onClick={openDeleteWorkspaceDialog}
               disabled={isDeleting}
               className={`${CONTROL} inline-flex cursor-pointer items-center gap-1.5 text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50`}
             >
@@ -282,7 +551,7 @@ export default function WorkspaceDetail({
               {isDeleting ? 'Deleting…' : 'Delete'}
             </button>
           )}
-          {view === 'Tasks' && <AddTaskDialog onAdd={addTask} />}
+          {view === 'Tasks' && <AddTaskDialog members={members} onAdd={handleCreateTask} />}
           {view === 'Chat' && <button type="button" className="cursor-pointer rounded-md bg-primary px-4 py-2 text-sm text-background" onClick={() => setView('Members')}>View members</button>}
           {view === 'Activity' && <button type="button" className="cursor-pointer rounded-md bg-primary px-4 py-2 text-sm text-background" onClick={() => setView('Tasks')}>View tasks</button>}
         </div>
@@ -303,33 +572,73 @@ export default function WorkspaceDetail({
       </div>
 
       {view === 'Tasks' && (
-        <div className="grid items-start gap-4 lg:grid-cols-3">
-          {STATUS_COLUMNS.map((status) => {
-            const columnTasks = visibleTasks.filter((task) => task.status === status)
-            return (
-              <section key={status} className="min-w-0 rounded-lg border border-foreground/10 bg-surface p-3">
-                <h2 className="mb-3 flex items-center justify-between font-medium">
-                  {status}
-                  <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-xs text-muted">{columnTasks.length}</span>
-                </h2>
-                <ul className="grid gap-2" role="list">
-                  {columnTasks.map(({ id, title, priority, assignee }) => (
-                    <li key={id}>
-                      <button type="button" onClick={() => openTask(id)} className="w-full cursor-pointer rounded-md border border-foreground/10 bg-foreground/5 p-3 text-left hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary">
-                        <span className="block text-sm wrap-anywhere">{title}</span>
-                        <span className="mt-2 flex flex-wrap justify-between gap-2 text-xs">
-                          <span className={PRIORITY_COLORS[priority]}>{priority}</span>
-                          <span className="text-muted">{MEMBER_NAMES[assignee] ?? 'Unassigned'}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {columnTasks.length === 0 && <p className="text-sm text-muted">No tasks to show.</p>}
-              </section>
-            )
-          })}
-        </div>
+        <>
+          {tasksError && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger" role="alert">
+              <span>{tasksError}</span>
+              <button
+                type="button"
+                className="cursor-pointer rounded-md border border-danger/40 px-3 py-1 text-xs hover:bg-danger/20"
+                onClick={() => {
+                  setTasksLoading(true)
+                  setTasksReloadKey((prev) => prev + 1)
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {tasksLoading ? (
+            <p className="rounded-lg border border-foreground/10 bg-surface p-6 text-center text-sm text-muted" role="status">
+              Loading tasks…
+            </p>
+          ) : (
+            <div className="grid items-start gap-4 lg:grid-cols-3">
+              {STATUS_COLUMNS.map(({ value: status, label }) => {
+                const columnTasks = visibleTasks.filter((task) => task.status === status)
+                return (
+                  <section key={status} className="min-w-0 rounded-lg border border-foreground/10 bg-surface p-3">
+                    <h2 className="mb-3 flex items-center justify-between font-medium">
+                      {label}
+                      <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-xs text-muted">{columnTasks.length}</span>
+                    </h2>
+                    <ul className="grid gap-2" role="list">
+                      {columnTasks.map((task) => (
+                        <li key={task.id}>
+                          <button
+                            type="button"
+                            onClick={() => openTask(task)}
+                            className="w-full cursor-pointer rounded-md border border-foreground/10 bg-foreground/5 p-3 text-left hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary"
+                          >
+                            <span className="block text-sm wrap-anywhere">{task.title}</span>
+                            <span className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className={PRIORITY_COLORS[task.priority]}>
+                                {PRIORITY_LABELS[task.priority]}
+                              </span>
+                              <span className="text-muted">
+                                {task.assignee
+                                  ? task.assignee.displayName || `@${task.assignee.username}`
+                                  : 'Unassigned'}
+                              </span>
+                            </span>
+                            {task.dueDate && (
+                              <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-muted">
+                                <Calendar className="size-3" aria-hidden="true" />
+                                {formatDueDate(task.dueDate)}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    {columnTasks.length === 0 && <p className="text-sm text-muted">No tasks to show.</p>}
+                  </section>
+                )
+              })}
+            </div>
+          )}
+        </>
       )}
 
       {view === 'Chat' && (
@@ -359,6 +668,7 @@ export default function WorkspaceDetail({
           onMembersChange={(nextMembers, activity) => {
             setMembers(nextMembers)
             onMembersSynced?.(workspace.id, toMemberSummaries(nextMembers))
+            setTasksReloadKey((prev) => prev + 1)
             addActivity(activity, 'Membership changed')
           }}
         />
@@ -406,31 +716,257 @@ export default function WorkspaceDetail({
         </form>
       </dialog>
 
-      <dialog ref={taskDialog} aria-labelledby="task-title" className="m-auto w-11/12 max-w-2xl rounded-xl border border-foreground/15 bg-surface p-5 text-foreground backdrop:bg-black/60 sm:p-6">
-        {selectedTask && (
-          <>
-            <header className="mb-4 flex items-start justify-between gap-4">
-              <h2 id="task-title" className="min-w-0 text-xl font-semibold wrap-anywhere">{selectedTask.title}</h2>
-              <form method="dialog">
-                <button className="cursor-pointer rounded-md px-2 py-1 text-sm text-muted hover:bg-foreground/10">Close</button>
-              </form>
-            </header>
-            <p className="text-sm wrap-anywhere whitespace-pre-wrap">{selectedTask.description || 'No description.'}</p>
-            <dl className="mt-4 grid gap-2 text-sm">
-              <div className="flex gap-2"><dt className="text-muted">Assignee</dt><dd>{MEMBER_NAMES[selectedTask.assignee] ?? 'Unassigned'}</dd></div>
-              <div className="flex gap-2"><dt className="text-muted">Priority</dt><dd className={PRIORITY_COLORS[selectedTask.priority]}>{selectedTask.priority}</dd></div>
-              <div className="flex gap-2"><dt className="text-muted">Status</dt><dd role="status">{selectedTask.status}</dd></div>
-            </dl>
-
-            <div className="mt-6 flex justify-between gap-3 border-t border-foreground/10 pt-4">
-              <button type="button" onClick={() => moveTask(previousStatus)} disabled={selectedTask.status === previousStatus} className="cursor-pointer rounded-md border border-foreground/15 px-4 py-2 text-sm hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-50">
-                Back to {previousStatus}
-              </button>
-              <button type="button" onClick={() => moveTask(nextStatus)} disabled={selectedTask.status === nextStatus} className="cursor-pointer rounded-md bg-primary px-4 py-2 text-sm font-medium text-background hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
-                {selectedTask.status === nextStatus ? 'Done' : `Move to ${nextStatus}`}
-              </button>
+      <Modal
+        ref={deleteWorkspaceDialog}
+        aria-labelledby="delete-workspace-title"
+        onClose={() => setDeleteError(null)}
+      >
+        <div className="grid gap-4">
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-danger/15 text-danger" aria-hidden="true">
+              <AlertTriangle className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="delete-workspace-title" className="text-lg font-semibold">
+                Delete workspace?
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Are you sure you want to delete <span className="font-medium text-foreground">{workspace.name}</span>? All tasks and memberships in this workspace will be permanently removed. This cannot be undone.
+              </p>
             </div>
-          </>
+          </div>
+
+          {deleteError && (
+            <p className="rounded-md border border-danger/40 bg-danger/10 p-2 text-sm text-danger" role="alert">
+              {deleteError}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={isDeleting}
+              onClick={() => deleteWorkspaceDialog.current?.close()}
+              className={`${CONTROL} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isDeleting}
+              onClick={() => void handleDeleteWorkspace()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-danger px-4 py-2 text-sm font-semibold text-background hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              {isDeleting ? 'Deleting…' : 'Delete workspace'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <dialog
+        ref={taskDialog}
+        aria-labelledby="task-title"
+        onClose={() => {
+          setTaskActionError(null)
+          setTaskConflict(false)
+          setConfirmingTaskDelete(false)
+        }}
+        className="m-auto w-11/12 max-w-2xl rounded-xl border border-foreground/15 bg-surface p-5 text-foreground backdrop:bg-black/60 sm:p-6"
+      >
+        {selectedTask && taskDraft && (
+          <form className="grid gap-4" onSubmit={handleSaveTaskEdit} noValidate>
+            <header className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h2 id="task-title" className="text-xl font-semibold wrap-anywhere">
+                  {selectedTask.title}
+                </h2>
+                <p className="mt-0.5 text-xs text-muted">
+                  Status: {STATUS_LABELS[selectedTask.status]} · Version {selectedTask.version}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close task dialog"
+                onClick={() => taskDialog.current?.close()}
+                className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted hover:bg-foreground/10 hover:text-foreground"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </header>
+
+            <label className="grid gap-1 text-sm">
+              Title
+              <input
+                required
+                maxLength={200}
+                value={taskDraft.title}
+                onChange={(event) => setTaskDraft({ ...taskDraft, title: event.target.value })}
+                className={CONTROL}
+                disabled={isUpdatingTask || isDeletingTask}
+              />
+            </label>
+
+            <label className="grid gap-1 text-sm">
+              Description
+              <textarea
+                rows={4}
+                maxLength={5000}
+                value={taskDraft.description}
+                onChange={(event) => setTaskDraft({ ...taskDraft, description: event.target.value })}
+                className={CONTROL}
+                placeholder="No description."
+                disabled={isUpdatingTask || isDeletingTask}
+              />
+            </label>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <label className="grid gap-1 text-sm">
+                Status
+                <Select
+                  value={taskDraft.status}
+                  onChange={(event) =>
+                    setTaskDraft({ ...taskDraft, status: event.target.value as TaskStatus })
+                  }
+                  disabled={isUpdatingTask || isDeletingTask}
+                >
+                  {STATUS_COLUMNS.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </Select>
+              </label>
+
+              <label className="grid gap-1 text-sm">
+                Priority
+                <Select
+                  value={taskDraft.priority}
+                  onChange={(event) =>
+                    setTaskDraft({ ...taskDraft, priority: event.target.value as TaskPriority })
+                  }
+                  disabled={isUpdatingTask || isDeletingTask}
+                >
+                  {PRIORITY_OPTIONS.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </Select>
+              </label>
+
+              <label className="grid gap-1 text-sm">
+                Assignee
+                <Select
+                  value={taskDraft.assigneeId}
+                  onChange={(event) =>
+                    setTaskDraft({ ...taskDraft, assigneeId: event.target.value })
+                  }
+                  disabled={isUpdatingTask || isDeletingTask}
+                >
+                  <option value="">Unassigned</option>
+                  {members.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.displayName || member.username} (@{member.username})
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            </div>
+
+            <label className="grid gap-1 text-sm">
+              Due date
+              <input
+                type="datetime-local"
+                value={taskDraft.dueDate}
+                onChange={(event) => setTaskDraft({ ...taskDraft, dueDate: event.target.value })}
+                className={CONTROL}
+                disabled={isUpdatingTask || isDeletingTask}
+              />
+            </label>
+
+            {taskActionError && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger" role="alert">
+                <span>{taskActionError}</span>
+                {taskConflict && (
+                  <button
+                    type="button"
+                    onClick={() => void refreshTasksAndModal()}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-danger/40 px-2.5 py-1 text-xs hover:bg-danger/20"
+                  >
+                    <RefreshCw className="size-3" aria-hidden="true" />
+                    Refresh task
+                  </button>
+                )}
+              </div>
+            )}
+
+            {confirmingTaskDelete && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger/40 bg-danger/10 p-3 text-sm" role="alert">
+                <div className="flex items-center gap-2 text-danger">
+                  <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+                  <span>Delete task &ldquo;{selectedTask.title}&rdquo;? This cannot be undone.</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isDeletingTask}
+                    onClick={() => setConfirmingTaskDelete(false)}
+                    className={`${CONTROL} cursor-pointer py-1.5 text-xs`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isDeletingTask}
+                    onClick={() => void handleDeleteTask()}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-danger px-3 py-1.5 text-xs font-semibold text-background hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    {isDeletingTask ? 'Deleting…' : 'Confirm delete'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground/10 pt-4">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleMoveTask(previousStatus)}
+                  disabled={selectedTask.status === previousStatus || isUpdatingTask || isDeletingTask}
+                  className="cursor-pointer rounded-md border border-foreground/15 px-3 py-2 text-xs hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Back to {STATUS_LABELS[previousStatus]}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleMoveTask(nextStatus)}
+                  disabled={selectedTask.status === nextStatus || isUpdatingTask || isDeletingTask}
+                  className="cursor-pointer rounded-md border border-foreground/15 px-3 py-2 text-xs hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {selectedTask.status === nextStatus ? 'Done' : `Move to ${STATUS_LABELS[nextStatus]}`}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {canDeleteSelectedTask && !confirmingTaskDelete && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingTaskDelete(true)}
+                    disabled={isDeletingTask || isUpdatingTask}
+                    className={`${CONTROL} inline-flex cursor-pointer items-center gap-1.5 text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50`}
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    Delete
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={isUpdatingTask || isDeletingTask}
+                  className={PRIMARY}
+                >
+                  {isUpdatingTask ? 'Saving…' : 'Save changes'}
+                </button>
+              </div>
+            </div>
+          </form>
         )}
       </dialog>
 

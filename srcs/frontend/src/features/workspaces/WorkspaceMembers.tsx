@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Shield, Trash2, UserPlus } from 'lucide-react'
+import { AlertTriangle, Shield, Trash2, UserPlus } from 'lucide-react'
+import { Modal } from '@/components/Modal'
 import { parseApiError } from '@/features/auth/api/auth.api'
 import { profileInitials } from '@/features/settings/profile-preview'
 import { workspacesApi } from './api/workspaces.api'
@@ -50,6 +51,8 @@ export function WorkspaceMembers({
   const [actionError, setActionError] = useState('')
   const [isAdding, setIsAdding] = useState(false)
   const [busyUserId, setBusyUserId] = useState<string | null>(null)
+  const [memberToRemove, setMemberToRemove] = useState<WorkspaceMember | null>(null)
+  const removeDialog = useRef<HTMLDialogElement>(null)
 
   const currentRole = currentUserId
     ? members.find((member) => String(member.id) === String(currentUserId))?.role
@@ -113,20 +116,27 @@ export function WorkspaceMembers({
     }
   }
 
-  async function handleRemoveMember(member: WorkspaceMember) {
+  function requestRemoveMember(member: WorkspaceMember) {
     const canRemove = isOwner || (isModerator && member.role === 'MEMBER')
     if (!canRemove || member.role === 'OWNER' || busyUserId) return
+    setActionError('')
+    setMemberToRemove(member)
+    removeDialog.current?.showModal()
+  }
 
+  async function confirmRemoveMember() {
+    if (!memberToRemove || busyUserId) return
+
+    const member = memberToRemove
     const label = member.displayName || `@${member.username}`
-    if (!window.confirm(`Remove ${label} from this workspace? Their assigned tasks will be unassigned.`)) {
-      return
-    }
 
     setActionError('')
     setBusyUserId(member.id)
     try {
       await workspacesApi.removeMember(workspaceId, member.id)
       const nextMembers = members.filter((item) => item.id !== member.id)
+      removeDialog.current?.close()
+      setMemberToRemove(null)
       onMembersChange(nextMembers, `You removed ${label} from the workspace`)
     } catch (err) {
       setActionError(parseApiError(err).message)
@@ -283,7 +293,7 @@ export function WorkspaceMembers({
                               type="button"
                               disabled={isBusy}
                               className={`${CONTROL} inline-flex cursor-pointer items-center gap-1.5 text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50`}
-                              onClick={() => void handleRemoveMember(member)}
+                              onClick={() => requestRemoveMember(member)}
                             >
                               <Trash2 className="size-3.5" aria-hidden="true" />
                               {isBusy ? 'Removing…' : 'Remove'}
@@ -299,6 +309,58 @@ export function WorkspaceMembers({
           </>
         )}
       </section>
+
+      <Modal
+        ref={removeDialog}
+        aria-labelledby="remove-member-title"
+        onClose={() => {
+          if (!busyUserId) setMemberToRemove(null)
+        }}
+      >
+        {memberToRemove && (
+          <div className="grid gap-4">
+            <div className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-danger/15 text-danger" aria-hidden="true">
+                <AlertTriangle className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 id="remove-member-title" className="text-lg font-semibold">
+                  Remove member?
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  Remove <span className="font-medium text-foreground">{memberToRemove.displayName || memberToRemove.username}</span> (@{memberToRemove.username}) from this workspace? Their assigned tasks will be unassigned.
+                </p>
+              </div>
+            </div>
+
+            {actionError && (
+              <p className="rounded-md border border-danger/40 bg-danger/10 p-2 text-sm text-danger" role="alert">
+                {actionError}
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={Boolean(busyUserId)}
+                onClick={() => removeDialog.current?.close()}
+                className={`${CONTROL} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50`}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(busyUserId)}
+                onClick={() => void confirmRemoveMember()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-danger px-4 py-2 text-sm font-semibold text-background hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                {busyUserId ? 'Removing…' : 'Remove member'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }

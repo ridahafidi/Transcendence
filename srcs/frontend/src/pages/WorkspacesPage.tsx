@@ -5,7 +5,7 @@ import { ProgressBar } from '../components/ProgressBar'
 import { Pagination } from '../components/Pagination'
 import AppShell from '../components/AppShell'
 import WorkspaceDetail from '../features/workspaces/WorkspaceDetail'
-import { workspacesApi } from '../features/workspaces/api/workspaces.api'
+import { calculateTaskProgress, workspacesApi } from '../features/workspaces/api/workspaces.api'
 import type {
   UpdatedWorkspaceResult,
   WorkspaceFilter,
@@ -33,9 +33,17 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
     name,
     description,
     taskCount = 0,
+    doneTaskCount,
     progressPercentage = 0,
     members = [],
   } = workspace
+
+  const percent =
+    doneTaskCount !== undefined
+      ? taskCount === 0
+        ? 0
+        : Math.round((doneTaskCount * 100) / taskCount)
+      : progressPercentage
 
   return (
     <li className="min-w-0">
@@ -43,11 +51,13 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
         <div className="flex items-start justify-between gap-2">
           <h2 className="min-w-0 text-lg leading-tight wrap-anywhere">{name}</h2>
           <span className="shrink-0 rounded-full bg-foreground/5 px-2.5 py-1 text-xs text-primary">
-            {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
+            {doneTaskCount !== undefined && taskCount > 0
+              ? `${doneTaskCount}/${taskCount} done`
+              : `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
           </span>
         </div>
         <p className="mt-2 truncate text-sm text-muted" title={description ?? undefined}>{description || 'No description'}</p>
-        <div className="mt-3"><ProgressBar value={progressPercentage} label={`${name} task progress`} /></div>
+        <div className="mt-3"><ProgressBar value={percent} label={`${name} task progress`} /></div>
         <div className="mt-3 flex items-center justify-between gap-2">
           <ul className="flex min-h-8 -space-x-2" aria-label="Workspace members" role="list">
             {members.map((member) => (
@@ -61,7 +71,7 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
               </li>
             ))}
           </ul>
-          <span className="text-xs text-muted">{progressPercentage}%</span>
+          <span className="text-xs text-muted">{percent}%</span>
         </div>
       </Link>
     </li>
@@ -89,6 +99,14 @@ export default function WorkspacesPage() {
   const [fetchedKey, setFetchedKey] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const previousWorkspaceId = useRef<string | undefined>(workspaceId)
+
+  useEffect(() => {
+    if (previousWorkspaceId.current && !workspaceId) {
+      setReloadKey((prev) => prev + 1)
+    }
+    previousWorkspaceId.current = workspaceId
+  }, [workspaceId])
 
   const [isCreating, setIsCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
@@ -105,31 +123,70 @@ export default function WorkspacesPage() {
   }, [search])
 
   useEffect(() => {
+    const controller = new AbortController()
     let active = true
 
     workspacesApi
-      .getWorkspaces({
-        sort,
-        page,
-        limit: PAGE_LIMIT,
-        search: debouncedSearch || undefined,
-        filter: filter !== 'all' ? filter : undefined,
-      })
-      .then((res) => {
+      .getWorkspaces(
+        {
+          sort,
+          page,
+          limit: PAGE_LIMIT,
+          search: debouncedSearch || undefined,
+          filter: filter !== 'all' ? filter : undefined,
+        },
+        controller.signal,
+      )
+      .then(async (res) => {
         if (!active) return
         setWorkspaces(res.workspaces)
         setTotalPages(res.totalPages)
         setError(null)
         setFetchedKey(listQueryKey)
+
+        if (res.workspaces.length === 0) return
+
+        const taskResults = await Promise.allSettled(
+          res.workspaces.map(async (ws) => {
+            const tasks = await workspacesApi.getTasks(ws.id, controller.signal)
+            return { id: ws.id, ...calculateTaskProgress(tasks) }
+          }),
+        )
+
+        if (!active || controller.signal.aborted) return
+
+        const statsById = new Map<
+          string,
+          { taskCount: number; doneTaskCount: number; progressPercentage: number }
+        >()
+        for (const result of taskResults) {
+          if (result.status === 'fulfilled') {
+            statsById.set(result.value.id, {
+              taskCount: result.value.taskCount,
+              doneTaskCount: result.value.doneTaskCount,
+              progressPercentage: result.value.progressPercentage,
+            })
+          }
+        }
+
+        if (statsById.size > 0) {
+          setWorkspaces((current) =>
+            current.map((ws) => {
+              const stats = statsById.get(ws.id)
+              return stats ? { ...ws, ...stats } : ws
+            }),
+          )
+        }
       })
       .catch((err) => {
-        if (!active) return
+        if (!active || controller.signal.aborted) return
         setError(parseApiError(err).message)
         setFetchedKey(listQueryKey)
       })
 
     return () => {
       active = false
+      controller.abort()
     }
   }, [listQueryKey, sort, page, debouncedSearch, filter])
 
@@ -247,6 +304,37 @@ export default function WorkspacesPage() {
     [],
   )
 
+  const handleTaskStatsSynced = useCallback(
+    (
+      targetWorkspaceId: string,
+      taskCount: number,
+      doneTaskCount: number,
+      progressPercentage: number,
+    ) => {
+      setWorkspaces((current) =>
+        current.map((item) =>
+          item.id === targetWorkspaceId
+            ? { ...item, taskCount, doneTaskCount, progressPercentage }
+            : item,
+        ),
+      )
+      setDetailState((current) =>
+        current && current.workspace && current.workspace.id === targetWorkspaceId
+          ? {
+              ...current,
+              workspace: {
+                ...current.workspace,
+                taskCount,
+                doneTaskCount,
+                progressPercentage,
+              },
+            }
+          : current,
+      )
+    },
+    [],
+  )
+
   const detailForRoute = workspaceId && detailState?.id === workspaceId ? detailState : null
   const detailNotFound = Boolean(detailForRoute?.notFound)
   const detailLoading = Boolean(workspaceId && !workspaceFromList && (isLoading || !detailForRoute))
@@ -280,6 +368,7 @@ export default function WorkspacesPage() {
             onWorkspaceUpdated={handleWorkspaceUpdated}
             onWorkspaceDeleted={handleWorkspaceDeleted}
             onMembersSynced={handleMembersSynced}
+            onTaskStatsSynced={handleTaskStatsSynced}
           />
         ) : (
           <main className="flex flex-1 items-center justify-center p-6 text-sm text-muted">

@@ -1,15 +1,18 @@
 import { api } from '@/lib/api'
 import type {
   AddWorkspaceMemberPayload,
+  CreateTaskPayload,
   CreateWorkspacePayload,
   GetWorkspacesParams,
   GetWorkspacesResponse,
+  UpdateTaskPayload,
   UpdateWorkspaceMemberRolePayload,
   UpdateWorkspacePayload,
   UpdatedWorkspaceResult,
   WorkspaceItem,
   WorkspaceMember,
   WorkspaceMemberRole,
+  WorkspaceTask,
 } from '../types/workspace.types'
 
 interface PaginatedWorkspacesBody {
@@ -46,11 +49,13 @@ function unwrapData<T>(payload: RawDataEnvelope<T>): T {
 }
 
 function normalizeWorkspace(workspace: WorkspaceItem): WorkspaceItem {
+  const taskCount = Number(workspace.taskCount ?? 0)
+  const progressPercentage = Number(workspace.progressPercentage ?? 0)
   return {
     ...workspace,
     id: String(workspace.id),
-    taskCount: workspace.taskCount ?? 0,
-    progressPercentage: workspace.progressPercentage ?? 0,
+    taskCount: Number.isFinite(taskCount) ? taskCount : 0,
+    progressPercentage: Number.isFinite(progressPercentage) ? progressPercentage : 0,
     members: Array.isArray(workspace.members) ? workspace.members : [],
   }
 }
@@ -60,6 +65,35 @@ function normalizeMember(member: WorkspaceMember): WorkspaceMember {
     ...member,
     id: String(member.id),
   }
+}
+
+function normalizeTask(task: WorkspaceTask): WorkspaceTask {
+  return {
+    ...task,
+    id: String(task.id),
+    workspaceId: String(task.workspaceId),
+    createdBy: String(task.createdBy),
+    assignee: task.assignee
+      ? {
+          ...task.assignee,
+          id: String(task.assignee.id),
+        }
+      : null,
+    version: Number(task.version),
+  }
+}
+
+export function calculateTaskProgress(tasks: WorkspaceTask[]): {
+  taskCount: number
+  doneTaskCount: number
+  progressPercentage: number
+} {
+  const taskCount = tasks.length
+  const doneTaskCount = tasks.filter((task) => task.status === 'DONE').length
+  const progressPercentage =
+    taskCount === 0 ? 0 : Math.round((doneTaskCount * 100) / taskCount)
+
+  return { taskCount, doneTaskCount, progressPercentage }
 }
 
 function unwrapWorkspace(payload: RawWorkspacePayload): WorkspaceItem {
@@ -179,6 +213,44 @@ export const workspacesApi = {
   async removeMember(workspaceId: string, userId: string): Promise<void> {
     await api.delete(
       `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`,
+    )
+  },
+
+  async getTasks(workspaceId: string, signal?: AbortSignal): Promise<WorkspaceTask[]> {
+    const { data } = await api.get<RawDataEnvelope<WorkspaceTask[]>>(
+      `/workspaces/${encodeURIComponent(workspaceId)}/tasks`,
+      { signal },
+    )
+    const tasks = unwrapData(data)
+    return Array.isArray(tasks) ? tasks.map(normalizeTask) : []
+  },
+
+  async createTask(
+    workspaceId: string,
+    payload: CreateTaskPayload,
+  ): Promise<WorkspaceTask> {
+    const { data } = await api.post<RawDataEnvelope<WorkspaceTask>>(
+      `/workspaces/${encodeURIComponent(workspaceId)}/tasks`,
+      payload,
+    )
+    return normalizeTask(unwrapData(data))
+  },
+
+  async updateTask(
+    workspaceId: string,
+    taskId: string,
+    payload: UpdateTaskPayload,
+  ): Promise<WorkspaceTask> {
+    const { data } = await api.patch<RawDataEnvelope<WorkspaceTask>>(
+      `/workspaces/${encodeURIComponent(workspaceId)}/tasks/${encodeURIComponent(taskId)}`,
+      payload,
+    )
+    return normalizeTask(unwrapData(data))
+  },
+
+  async deleteTask(workspaceId: string, taskId: string): Promise<void> {
+    await api.delete(
+      `/workspaces/${encodeURIComponent(workspaceId)}/tasks/${encodeURIComponent(taskId)}`,
     )
   },
 }
