@@ -4,7 +4,7 @@ import {
     getAvatar as getAvatarService,
     deleteAvatar as deleteAvatarService
 } from '@/modules/files/services/file.service';
-import { deleteFile } from '@/modules/files/services/local-storage.service';
+import { deleteAvatarFile } from '@/modules/files/services/local-storage.service';
 
 export async function uploadAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
@@ -14,8 +14,7 @@ export async function uploadAvatar(req: Request, res: Response, next: NextFuncti
         }
 
         const avatar = await uploadAvatarService(req.user!.id, req.file.filename);
-
-        await deleteFile(req.file.filename);
+        await deleteAvatarFile(req.file.filename);
 
         res.status(201).json({
             message: 'Avatar uploaded successfully.',
@@ -24,7 +23,7 @@ export async function uploadAvatar(req: Request, res: Response, next: NextFuncti
     } catch (error) {
         if (req.file) {
             try {
-                await deleteFile(req.file.filename);
+                await deleteAvatarFile(req.file.filename);
             } catch {
                 // Preserve the original error.
             }
@@ -50,7 +49,6 @@ export async function getAvatar(req: Request, res: Response, next: NextFunction)
         next(error);
     }
 }
-
 
 export async function deleteAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {

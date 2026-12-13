@@ -1,5 +1,6 @@
 
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { pool } from '@/config/database';
 import {
     createFile,
@@ -10,6 +11,11 @@ import {
     deleteFileRecord,
     type CreateFileData,
 } from '../modules/files/repositories/file.repository';
+import {
+    findAccessibleFile,
+    isWorkspaceMember,
+    listFiles,
+} from '../modules/files/repositories/general-file.repository';
 
 async function main(): Promise<void> {
     const client = await pool.connect();
@@ -23,17 +29,16 @@ async function main(): Promise<void> {
         await client.query('BEGIN');
         transactionStarted = true;
 
-        // Find an existing user to own the temporary file.
+        const testId = randomUUID();
         const userResult = await client.query<{ id: string }>(
-            'SELECT id FROM users ORDER BY id LIMIT 1'
+            `INSERT INTO users (email, username, global_role, badge_color)
+             VALUES ($1, $2, 'USER', '#abcdef')
+             RETURNING id::TEXT AS id`,
+            [`file-test-${testId}@example.test`, `file_test_${testId.replaceAll('-', '')}`]
         );
+        const userId = userResult.rows[0].id;
 
-        const user = userResult.rows[0];
-
-        assert.ok(user, 'No user exists in the database.');
-        const userId = user.id;
-
-        console.log('[PASS] Find existing test owner');
+        console.log('[PASS] Create isolated test owner');
 
         // Create a temporary file record.
         const fileData: CreateFileData = {
@@ -59,6 +64,60 @@ async function main(): Promise<void> {
 
         console.log('[PASS] createFile');
 
+        const privateFiles = await listFiles(client, userId, {
+            scope: 'mine',
+            limit: 100,
+            offset: 0,
+        });
+        assert.ok(privateFiles.files.some((file) => file.id === fileId));
+        assert.ok(privateFiles.total >= 1);
+        console.log('[PASS] List private files');
+
+        const accessibleFile = await findAccessibleFile(client, fileId, userId);
+        assert.ok(accessibleFile);
+        assert.equal(accessibleFile.can_delete, true);
+        console.log('[PASS] Find accessible file and deletion rights');
+
+        const workspaceResult = await client.query<{ id: string }>(
+            `INSERT INTO workspaces (name, created_by)
+             VALUES ('file-repository-test', $1)
+             RETURNING id::TEXT AS id`,
+            [userId]
+        );
+        const workspaceId = workspaceResult.rows[0].id;
+        await client.query(
+            `INSERT INTO workspace_members (workspace_id, user_id, role)
+             VALUES ($1, $2, 'OWNER')`,
+            [workspaceId, userId]
+        );
+        assert.equal(await isWorkspaceMember(client, workspaceId, userId), true);
+
+        const workspaceFile = await createFile(client, {
+            ...fileData,
+            original_name: 'workspace-repository-test.zip',
+            stored_name: 'workspace-repository-test.zip',
+            workspace_id: workspaceId,
+            visibility: 'WORKSPACE',
+        });
+        assert.ok(workspaceFile);
+
+        const workspaceFiles = await listFiles(client, userId, {
+            scope: 'workspace',
+            workspaceId,
+            limit: 100,
+            offset: 0,
+        });
+        assert.ok(workspaceFiles.files.some((file) => file.id === workspaceFile.id));
+
+        const allFiles = await listFiles(client, userId, {
+            scope: 'all',
+            limit: 100,
+            offset: 0,
+        });
+        assert.ok(allFiles.files.some((file) => file.id === fileId));
+        assert.ok(allFiles.files.some((file) => file.id === workspaceFile.id));
+        console.log('[PASS] List accessible workspace and all files');
+
         // Find the file by its ID.
         const foundFile = await findFileById(client, fileId);
 
@@ -83,6 +142,14 @@ async function main(): Promise<void> {
         assert.equal(avatar.owner_id, userId);
 
         console.log('[PASS] findUserAvatarFile');
+
+        const privateFilesWithAvatar = await listFiles(client, userId, {
+            scope: 'mine',
+            limit: 100,
+            offset: 0,
+        });
+        assert.equal(privateFilesWithAvatar.files.some((file) => file.id === fileId), false);
+        console.log('[PASS] Exclude avatar files from general listings');
 
         // Clear the user's avatar.
         const cleared = await clearUserAvatar(client, userId);

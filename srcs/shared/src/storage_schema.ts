@@ -5,15 +5,13 @@ const bufferSchema = z.custom<Buffer>(
     'A non-empty Buffer is required.',
 );
 
-export const extensionSchema = z.enum(['png', 'jpg', 'jpeg'], {
-    error: (issue) => {
-        if (issue.input === undefined) {
-            return 'Extension is required.';
-        }
-
-        return 'Only PNG, JPG, and JPEG extensions are allowed.';
-    },
-});
+export const extensionSchema = z.string({
+    error: (issue) =>
+        issue.input === undefined
+            ? 'Extension is required.'
+            : 'Extension must be a string.',
+})
+    .regex(/^[a-z0-9]{1,20}$/, 'Extension must contain 1-20 letters or numbers.');
 
 const fileNameSchema = z.string({
     error: (issue) =>
@@ -49,7 +47,7 @@ const fileNameSchema = z.string({
         if (!extensionResult.success) {
             ctx.addIssue({
                 code: 'custom',
-                message: 'Only PNG, JPG, and JPEG extensions are allowed.',
+                message: 'Stored file has an invalid extension.',
             });
         }
 

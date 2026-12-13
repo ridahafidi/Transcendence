@@ -7,8 +7,10 @@ TEST_DIR="$(dirname "$0")"
 TESTS="
 local-storage.test.ts
 file.repository.test.ts
+file.storage-paths.test.ts
 avatar.service.test.ts
 avatar.api.test.sh
+files.api.test.sh
 refresh-token.test.ts
 refresh-token.http.test.ts
 user-settings.integration.sh

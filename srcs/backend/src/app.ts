@@ -12,6 +12,7 @@ import userRoutes from '@/modules/users/routes/user.routes';
 import adminRoutes from '@/modules/admin/routes/admin-user.routes';
 import apiKeyRoutes from '@/modules/api-keys/routes/api-key.routes';
 import publicApiRoutes from '@/modules/api-keys/routes/public-api.routes';
+import fileRoutes from '@/modules/files/routes/file.routes';
 
 const app: Express = express();
 app.use(sessionMiddleware);
@@ -21,6 +22,7 @@ app.use(cookieParser());
 app.use('/api/v1/auth', authRoutes);
 
 app.use('/api/v1', userRoutes);
+app.use('/api/v1/files', fileRoutes);
 
 app.use('/api/v1/friendships', friendshipRoutes);
 
