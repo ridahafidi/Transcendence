@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
-import { ArrowLeft, Calendar, Pencil, RefreshCw, Trash2, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Calendar, Pencil, RefreshCw, Trash2, X } from 'lucide-react'
 import { useAuth } from '@/features/auth/context/useAuth'
 import { parseApiError } from '@/features/auth/api/auth.api'
+import { Modal } from '../../components/Modal'
 import { ProgressBar } from '../../components/ProgressBar'
 import { Select } from '../../components/Select'
 import AddTaskDialog from './AddTaskDialog'
@@ -149,6 +150,7 @@ export default function WorkspaceDetail({
   const [taskDraft, setTaskDraft] = useState<TaskEditDraft | null>(null)
   const [isUpdatingTask, setIsUpdatingTask] = useState(false)
   const [isDeletingTask, setIsDeletingTask] = useState(false)
+  const [confirmingTaskDelete, setConfirmingTaskDelete] = useState(false)
   const [taskActionError, setTaskActionError] = useState<string | null>(null)
   const [taskConflict, setTaskConflict] = useState(false)
   const taskDialog = useRef<HTMLDialogElement>(null)
@@ -167,6 +169,7 @@ export default function WorkspaceDetail({
 
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const deleteWorkspaceDialog = useRef<HTMLDialogElement>(null)
 
   const addActivity = useCallback((text: string, detail: string) => {
     setTabs((current) => ({ ...current, activity: [{ day: 'Today', text, detail }, ...current.activity] }))
@@ -332,14 +335,20 @@ export default function WorkspaceDetail({
     }
   }
 
+  function openDeleteWorkspaceDialog() {
+    if (!canDeleteWorkspace) return
+    setDeleteError(null)
+    deleteWorkspaceDialog.current?.showModal()
+  }
+
   async function handleDeleteWorkspace() {
     if (!canDeleteWorkspace || isDeleting) return
-    if (!window.confirm(`Delete workspace "${workspace.name}"? This cannot be undone.`)) return
 
     setDeleteError(null)
     setIsDeleting(true)
     try {
       await workspacesApi.deleteWorkspace(workspace.id)
+      deleteWorkspaceDialog.current?.close()
       onWorkspaceDeleted?.(workspace.id)
     } catch (err) {
       setDeleteError(parseApiError(err).message)
@@ -363,6 +372,7 @@ export default function WorkspaceDetail({
     setTaskDraft(draftFromTask(task))
     setTaskActionError(null)
     setTaskConflict(false)
+    setConfirmingTaskDelete(false)
     taskDialog.current?.showModal()
   }
 
@@ -456,7 +466,6 @@ export default function WorkspaceDetail({
 
   async function handleDeleteTask() {
     if (!selectedTask || !canDeleteSelectedTask || isDeletingTask) return
-    if (!window.confirm(`Delete task "${selectedTask.title}"? This cannot be undone.`)) return
 
     setTaskActionError(null)
     setIsDeletingTask(true)
@@ -466,6 +475,7 @@ export default function WorkspaceDetail({
       setTasks(nextTasks)
       syncStats(nextTasks)
       addActivity(`You deleted "${selectedTask.title}"`, 'Task deleted')
+      setConfirmingTaskDelete(false)
       setSelectedTaskId(null)
       setTaskDraft(null)
       taskDialog.current?.close()
@@ -533,7 +543,7 @@ export default function WorkspaceDetail({
           {canDeleteWorkspace && (
             <button
               type="button"
-              onClick={() => void handleDeleteWorkspace()}
+              onClick={openDeleteWorkspaceDialog}
               disabled={isDeleting}
               className={`${CONTROL} inline-flex cursor-pointer items-center gap-1.5 text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50`}
             >
@@ -706,12 +716,61 @@ export default function WorkspaceDetail({
         </form>
       </dialog>
 
+      <Modal
+        ref={deleteWorkspaceDialog}
+        aria-labelledby="delete-workspace-title"
+        onClose={() => setDeleteError(null)}
+      >
+        <div className="grid gap-4">
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-danger/15 text-danger" aria-hidden="true">
+              <AlertTriangle className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="delete-workspace-title" className="text-lg font-semibold">
+                Delete workspace?
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Are you sure you want to delete <span className="font-medium text-foreground">{workspace.name}</span>? All tasks and memberships in this workspace will be permanently removed. This cannot be undone.
+              </p>
+            </div>
+          </div>
+
+          {deleteError && (
+            <p className="rounded-md border border-danger/40 bg-danger/10 p-2 text-sm text-danger" role="alert">
+              {deleteError}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={isDeleting}
+              onClick={() => deleteWorkspaceDialog.current?.close()}
+              className={`${CONTROL} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isDeleting}
+              onClick={() => void handleDeleteWorkspace()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-danger px-4 py-2 text-sm font-semibold text-background hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              {isDeleting ? 'Deleting…' : 'Delete workspace'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
       <dialog
         ref={taskDialog}
         aria-labelledby="task-title"
         onClose={() => {
           setTaskActionError(null)
           setTaskConflict(false)
+          setConfirmingTaskDelete(false)
         }}
         className="m-auto w-11/12 max-w-2xl rounded-xl border border-foreground/15 bg-surface p-5 text-foreground backdrop:bg-black/60 sm:p-6"
       >
@@ -838,6 +897,34 @@ export default function WorkspaceDetail({
               </div>
             )}
 
+            {confirmingTaskDelete && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger/40 bg-danger/10 p-3 text-sm" role="alert">
+                <div className="flex items-center gap-2 text-danger">
+                  <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+                  <span>Delete task &ldquo;{selectedTask.title}&rdquo;? This cannot be undone.</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isDeletingTask}
+                    onClick={() => setConfirmingTaskDelete(false)}
+                    className={`${CONTROL} cursor-pointer py-1.5 text-xs`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isDeletingTask}
+                    onClick={() => void handleDeleteTask()}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-danger px-3 py-1.5 text-xs font-semibold text-background hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    {isDeletingTask ? 'Deleting…' : 'Confirm delete'}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground/10 pt-4">
               <div className="flex flex-wrap gap-2">
                 <button
@@ -859,15 +946,15 @@ export default function WorkspaceDetail({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {canDeleteSelectedTask && (
+                {canDeleteSelectedTask && !confirmingTaskDelete && (
                   <button
                     type="button"
-                    onClick={() => void handleDeleteTask()}
+                    onClick={() => setConfirmingTaskDelete(true)}
                     disabled={isDeletingTask || isUpdatingTask}
                     className={`${CONTROL} inline-flex cursor-pointer items-center gap-1.5 text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50`}
                   >
                     <Trash2 className="size-3.5" aria-hidden="true" />
-                    {isDeletingTask ? 'Deleting…' : 'Delete'}
+                    Delete
                   </button>
                 )}
                 <button
