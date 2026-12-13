@@ -11,6 +11,7 @@ import {
 import { pool } from '@/config/database';
 
 import { AppError } from '@/errors/app-error';
+import { logActivity } from '@/modules/analytics/services/activity.service';
 
 function isValidImage(buffer: Buffer, extension: string): boolean {
     if (extension === 'png') {
@@ -83,11 +84,30 @@ export async function uploadAvatar(userId: string, UploadedFileName: string): Pr
             try {
                 await deleteFile(oldAvatarFile.stored_name);
                 await deleteFileRecord(client, oldAvatarFile.id);
+                await logActivity({
+                    userId,
+                    action: "file.deleted",
+                    entityType: "file",
+                    entityId: oldAvatarFile.id,
+                    metadata: {
+                        purpose: "avatar",
+                    },
+                });
             } catch (cleanupError) {
                 console.error('Failed to clean up old avatar:', cleanupError);
             }
         }
-
+    await logActivity({
+        userId,
+        action: "file.uploaded",
+        entityType: "file",
+        entityId: updatedAvatarFile.id,
+        metadata: {
+            purpose: "avatar",
+            mimeType: updatedAvatarFile.mime_type,
+            sizeBytes: updatedAvatarFile.size_bytes,
+        },
+    });
         return updatedAvatarFile;
 
     } catch (error) {
@@ -181,6 +201,16 @@ export async function deleteAvatar(userId: string): Promise<boolean> {
     }
 
     await deleteFile(oldAvatarFile.stored_name);
+    
+    await logActivity({
+    userId,
+    action: "file.deleted",
+    entityType: "file",
+    entityId: oldAvatarFile.id,
+    metadata: {
+        purpose: "avatar",
+    },
+    });
 
     return true;
 }
