@@ -6,6 +6,19 @@ import type {
   WorkspaceMessagesResult,
   WorkspaceMessage,
 } from "@/modules/workspace-chat/types/workspace-chat.types";
+import { emitWorkspaceMessage } from "@/realtime/emitters/workspace.emitter";
+
+export async function canAccessWorkspaceChat(
+  workspaceId: string,
+  userId: string,
+) {
+  const conversation = await workspaceChat.getWorkspaceConversation(
+    workspaceId,
+    userId,
+  );
+
+  return conversation !== null;
+}
 
 export async function getWorkspaceMessages(
   workspaceId: string,
@@ -64,6 +77,12 @@ export async function createWorkspaceMessage(
       "Workspace access denied",
       "WORKSPACE_ACCESS_DENIED",
     );
+  }
+
+  try {
+    emitWorkspaceMessage(message);
+  } catch (error) {
+    console.error("[Socket.IO] FAILED to broadcast message", error);
   }
 
   return message;

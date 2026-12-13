@@ -3,22 +3,21 @@ import { Server } from "socket.io";
 
 import type { AppSocketServer } from "./socket.types";
 
-import { socketAuthenticate } from
-  "./middlwares/socket-auth.middleware";
+import { socketAuthenticate } from "./middlewares/socket-auth.middleware";
+import { registerWorkspaceHandlers } from "./handlers/workspace.handler";
+import { userRoom } from "./utils/rooms";
 
 let io: AppSocketServer | undefined;
 
-export function initializeSocket(
-  httpServer: HTTPServer,
-): AppSocketServer {
+export function initializeSocket(httpServer: HTTPServer): AppSocketServer {
   if (io) {
     throw new Error("Socket.IO is already initialized");
   }
 
-  const allowedOrigin = process.env.FRONTEND_URL;
+  const allowedOrigin = process.env.APP_URL;
 
   if (!allowedOrigin) {
-    throw new Error("FRONTEND_URL is not configured");
+    throw new Error("APP_URL is not configured");
   }
 
   io = new Server(httpServer, {
@@ -40,20 +39,23 @@ export function initializeSocket(
   io.on("connection", (socket) => {
     const { userId, expiresAt } = socket.data;
 
-    console.log(
-      `[Socket.IO] User ${userId} connected: ${socket.id}`,
-    );
+    socket.join(userRoom(userId));
 
-    const expirationTimer = setTimeout(() => {
-      socket.disconnect(true);
-    }, Math.max(0, expiresAt - Date.now()));
+    registerWorkspaceHandlers(socket);
+
+    console.log(`[Socket.IO] User ${userId} connected: ${socket.id}`);
+
+    const expirationTimer = setTimeout(
+      () => {
+        socket.disconnect(true);
+      },
+      Math.max(0, expiresAt - Date.now()),
+    );
 
     socket.on("disconnect", (reason) => {
       clearTimeout(expirationTimer);
 
-      console.log(
-        `[Socket.IO] User ${userId} disconnected: ${reason}`,
-      );
+      console.log(`[Socket.IO] User ${userId} disconnected: ${reason}`);
     });
   });
 
