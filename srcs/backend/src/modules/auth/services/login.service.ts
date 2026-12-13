@@ -1,5 +1,6 @@
 import { findUserByLogin } from '@/modules/auth/repositories/user.repository';
 import { verifyPassword } from '@/modules/auth/services/password.service';
+import { logActivity } from '@/modules/analytics/services/activity.service';
 
 export interface LoginInput {
     email: string;
@@ -20,6 +21,13 @@ export async function loginUser(input: LoginInput) {
     if (!passwordValid) {
         return null;
     }
+
+    await logActivity({
+    userId: user.id,
+    action: "auth.login",
+    entityType: "user",
+    entityId: user.id,
+    });
 
     return user;
 }

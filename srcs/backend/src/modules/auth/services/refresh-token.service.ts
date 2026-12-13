@@ -1,6 +1,6 @@
 import { randomBytes, createHash } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
-import { createRefreshToken as insertRefreshToken, revokeRefreshToken } from '../repositories/refresh-token.repository.ts';
+import { createRefreshToken as insertRefreshToken, revokeRefreshToken, revokeRefreshTokenAndGetUser } from '../repositories/refresh-token.repository.ts';
 import { pool } from '@/config/database';
 import { rotateRefreshToken } from '@/modules/auth/repositories/refresh-token.repository';
 
@@ -86,7 +86,7 @@ export async function rotateRefreshSession(token: string) {
     }
 }
 
-export async function revokeRefreshSession(token: string): Promise<boolean> {
+export async function revokeRefreshSessionAndGetUser(token: string): Promise<string | null> {
     const tokenHash = hashRefreshToken(token);
-    return revokeRefreshToken(tokenHash);
+    return revokeRefreshTokenAndGetUser(tokenHash);
 }

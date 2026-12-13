@@ -2,6 +2,7 @@ import * as taskRepository from "@/modules/task/repositories/task.repository";
 import * as membersRepository from "@/modules/workspace/repositories/members.repository";
 import { ForbiddenError, ConflictError, BadRequestError, NotFoundError } from "@/errors/http-errors";
 import type { CreateTaskInput, UpdateTaskInput} from "@repo/shared";
+import { logActivity } from "@/modules/analytics/services/activity.service";
 
 export async function getTasks(workspaceId: string, requesterId: string) {
   const role = await membersRepository.getMemberRole(workspaceId, requesterId);
@@ -55,6 +56,18 @@ export async function createTask(
       "Workspace membership changed. Please retry",
     );
   }
+
+  await logActivity({
+  userId: requesterId,
+  workspaceId,
+  action: "task.created",
+  entityType: "task",
+  entityId: result.id,
+  metadata: {
+    status: result.status,
+    priority: result.priority,
+    },
+  });
 
   return result;
 }
@@ -116,6 +129,21 @@ export async function updateTask(
     );
   }
 
+  await logActivity({
+  userId: requesterId,
+  workspaceId,
+  action:
+    task.status !== "DONE" && result.status === "DONE"
+      ? "task.completed"
+      : "task.updated",
+  entityType: "task",
+  entityId: result.id,
+  metadata: {
+    previousStatus: task.status,
+    newStatus: result.status,
+    },
+  });
+
   return result;
 }
 
@@ -155,4 +183,15 @@ export async function deleteTask(
       "Cannot delete this task",
     );
   }
+
+  await logActivity({
+  userId: requesterId,
+  workspaceId,
+  action: "task.deleted",
+  entityType: "task",
+  entityId: taskId,
+  metadata: {
+    previousStatus: task.status,
+    },
+  });
 }

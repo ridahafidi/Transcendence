@@ -77,6 +77,25 @@ export async function revokeRefreshToken(tokenHash: string): Promise<boolean> {
     return result.rowCount !== null && result.rowCount > 0;
 }
 
+
+export async function revokeRefreshTokenAndGetUser(
+  tokenHash: string,
+): Promise<string | null> {
+  const result = await pool.query<{ user_id: string }>(
+    `
+    UPDATE refresh_tokens
+    SET revoked_at = NOW()
+    WHERE token_hash = $1
+      AND revoked_at IS NULL
+    RETURNING user_id::TEXT AS user_id
+    `,
+    [tokenHash],
+  );
+
+  return result.rows[0]?.user_id ?? null;
+}
+
+
 export async function revokeTokenFamily(familyId: string): Promise<number> {
     const result = await pool.query(
         `

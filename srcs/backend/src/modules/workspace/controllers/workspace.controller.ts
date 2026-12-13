@@ -46,6 +46,7 @@ export async function createWorkspace(req: Request, res: Response) {
     name,
     description,
   );
+
   res.status(201).json({ data: result });
 }
 

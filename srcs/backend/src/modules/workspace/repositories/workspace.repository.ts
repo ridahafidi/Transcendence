@@ -196,13 +196,17 @@ export async function deleteWorkspace(workspaceId: string, userId: string) {
      WHERE w.id = $1
        AND wm.workspace_id = w.id
        AND wm.user_id = $2
-       AND wm.role = 'OWNER'`,
+       AND wm.role = 'OWNER'
+       RETURNING w.id::TEXT AS id, w.name
+       `,
     [workspaceId, userId],
   );
 
   if (result.rowCount === 0) {
     throw new ForbiddenError("Only the owner can delete this workspace");
   }
+  
+  return result.rows[0];
 }
 
 export async function updateWorkspace(

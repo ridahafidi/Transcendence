@@ -2,6 +2,7 @@ import { createUser, findUserByUsernameOrEmail } from '@/modules/auth/repositori
 import { hashPassword } from '@/modules/auth/services/password.service';
 import { isPasswordCompromised } from '@/modules/auth/services/password-policy.service';
 import { AppError } from '@/errors/app-error';
+import { logActivity } from '@/modules/analytics/services/activity.service';
 
 export interface RegisterInput {
     username: string;
@@ -47,12 +48,21 @@ export async function registerUser(input: RegisterInput) {
     const passwordHash = await hashPassword(input.password);
 
     try {
-        return await createUser({
+        const user = await createUser({
             username,
             email,
             passwordHash,
             badgeColor
         });
+
+        await logActivity({
+        userId: user.id,
+        action: "auth.register",
+        entityType: "user",
+        entityId: user.id,
+        });
+
+        return user;
     } catch (error) {
         if (isUniqueViolation(error)) {
             throw new AppError(

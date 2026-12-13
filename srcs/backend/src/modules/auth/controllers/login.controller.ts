@@ -4,6 +4,7 @@ import { createRefreshSession } from '@/modules/auth/services/refresh-token.serv
 import { loginUser } from '@/modules/auth/services/login.service';
 import { setAuthCookies } from '@/modules/auth/utils/auth-cookies';
 import type { LoginInput } from '@repo/shared';
+import { logActivity } from '@/modules/analytics/services/activity.service';
 
 export async function login(req: Request<{}, any, LoginInput>, res: Response): Promise<void> {
     try {
@@ -25,6 +26,18 @@ export async function login(req: Request<{}, any, LoginInput>, res: Response): P
         });
 
         const accessToken = await signAccessToken(user.id);
+
+        await logActivity({
+        userId: user.id,
+        action: "auth.login",
+        entityType: "user",
+        entityId: user.id,
+        ipAddress: req.ip ?? null,
+        metadata: {
+            method: "password",
+            rememberMe: req.body.rememberMe ?? false,
+            },
+        });
 
         setAuthCookies(res, accessToken, refreshSession.token, refreshSession.expiresAt);
 

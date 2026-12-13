@@ -1,15 +1,29 @@
 import type { Request, Response } from 'express';
 import { signAccessToken } from '@/modules/auth/services/jwt.service';
 import { rotateRefreshSession } from '@/modules/auth/services/refresh-token.service';
-import { revokeRefreshSession } from '@/modules/auth/services/refresh-token.service';
+import { revokeRefreshSessionAndGetUser } from '@/modules/auth/services/refresh-token.service';
 import { setAuthCookies, clearAuthCookies } from '@/modules/auth/utils/auth-cookies';
+import { logActivity } from '@/modules/analytics/services/activity.service';
 
 export async function logout(req: Request, res: Response): Promise<void> {
     const refreshToken = req.cookies?.refresh_token;
 
     try {
         if (typeof refreshToken === 'string') {
-            await revokeRefreshSession(refreshToken);
+            const userId = await revokeRefreshSessionAndGetUser(refreshToken);
+        
+            if (userId) {
+                await logActivity({
+                    userId: userId,
+                    action: "auth.logout",
+                    entityType: "user",
+                    entityId: userId,
+                    ipAddress: req.ip ?? null,
+                    metadata: {
+                        method: "refresh_token",
+                    },
+                });
+            }
         }
 
         clearAuthCookies(res);

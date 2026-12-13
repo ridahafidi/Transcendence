@@ -1,6 +1,7 @@
 import * as membersRepository from "@/modules/workspace/repositories/members.repository";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/errors/http-errors";
 import type { AddMemberInput, UpdateMemberRoleInput} from "@repo/shared";
+import { logActivity } from "@/modules/analytics/services/activity.service";
 
 export async function getMembers(workspaceId: string, userId: string) {
   const result = await membersRepository.getMembers(workspaceId, userId);
@@ -48,7 +49,17 @@ export async function addMember(
     if (!result) {
       throw new ForbiddenError("You do not have permission to add this member");
     }
-
+    await logActivity({
+      userId: requesterId,
+      workspaceId,
+      action: "workspace.member_added",
+      entityType: "workspace_member",
+      entityId: targetUser.id,
+      metadata: {
+        targetUserId: targetUser.id,
+        role: result.role,
+      },
+    });
     return result;
   } catch (error) {
     if (
@@ -83,6 +94,18 @@ export async function updateMemberRole(
     );
   }
 
+  await logActivity({
+    userId: requesterId,
+    workspaceId,
+    action: "workspace.member_role_updated",
+    entityType: "workspace_member",
+    entityId: targetUserId,
+    metadata: {
+      targetUserId,
+      newRole: result.role,
+    },
+  });
+
   return result;
 }
 
@@ -102,4 +125,16 @@ export async function removeMember(
       "Cannot remove this workspace member",
     );
   }
+
+  await logActivity({
+    userId: requesterId,
+    workspaceId,
+    action: "workspace.member_removed",
+    entityType: "workspace_member",
+    entityId: targetUserId,
+    metadata: {
+      targetUserId,
+    },
+  });
+
 }

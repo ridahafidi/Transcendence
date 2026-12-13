@@ -129,7 +129,7 @@ export async function createTask(
 export async function findTask(workspaceId: string, taskId: string) {
   const result = await pool.query(
     `
-    SELECT id::TEXT AS id, version
+    SELECT id::TEXT AS id, version, status
     FROM tasks
     WHERE workspace_id = $1
       AND id = $2
