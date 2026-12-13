@@ -5,22 +5,18 @@ export interface SocketData {
   expiresAt: number;
 }
 
-export interface ClientToServerEvents {}
-
-export interface ServerToClientEvents {}
-
-export interface InterServerEvents {}
+type Events = Record<string, (...args: any[]) => void>;
 
 export type AppSocket = Socket<
-  ClientToServerEvents,
-  ServerToClientEvents,
-  InterServerEvents,
+  Events,
+  Events,
+  Events,
   SocketData
 >;
 
 export type AppSocketServer = Server<
-  ClientToServerEvents,
-  ServerToClientEvents,
-  InterServerEvents,
+  Events,
+  Events,
+  Events,
   SocketData
 >;
