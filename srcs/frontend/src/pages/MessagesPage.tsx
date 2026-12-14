@@ -1,7 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
+import { Wifi, WifiOff } from 'lucide-react'
 import AppShell from '../components/AppShell'
+import { useAuth } from '@/features/auth/context/useAuth'
+import { useSocket } from '@/features/realtime/context/useSocket'
+import type { ChatMessagePayload } from '@/lib/socket.types'
 import { PEOPLE, readFriends } from '../features/friends/friends-preview-data'
 import type { Person } from '../features/friends/friends-preview-data'
 
@@ -42,6 +46,8 @@ function Avatar({ person }: { person: Person }) {
 
 export default function MessagesPage() {
   const [params, setParams] = useSearchParams()
+  const { user } = useAuth()
+  const { socket, status, isConnected } = useSocket()
   const [friends] = useState(readFriends)
   const [threads, setThreads] = useState(readThreads)
   const [search, setSearch] = useState('')
@@ -68,6 +74,62 @@ export default function MessagesPage() {
     (threads[username]?.length || recipient === username) &&
     `${name} ${username}`.toLowerCase().includes(query),
   )
+
+  useEffect(() => {
+    if (!recipient) return
+
+    function joinRoom() {
+      if (recipient) {
+        socket.emit('dm:join', recipient)
+      }
+    }
+
+    function handleIncomingDm(incoming: ChatMessagePayload) {
+      const senderId = incoming.sender?.id ?? incoming.senderId
+      const senderUsername = incoming.sender?.username ?? incoming.senderUsername
+      const fromMe = Boolean(user && senderId && String(senderId) === String(user.id))
+      const targetThreadKey = incoming.conversationId || senderUsername || recipient
+      if (!targetThreadKey) return
+
+      const parsedTime = new Date(incoming.createdAt).getTime()
+      const nextMessage: Message = {
+        id: String(incoming.id),
+        text: incoming.content,
+        fromMe,
+        sentAt: Number.isNaN(parsedTime) ? Date.now() : parsedTime,
+      }
+
+      setThreads((current) => {
+        const existing = current[targetThreadKey] ?? []
+        if (existing.some((item) => item.id === nextMessage.id)) return current
+        const nextThreads: Threads = {
+          ...current,
+          [targetThreadKey]: [...existing, nextMessage],
+        }
+        try {
+          sessionStorage.setItem(THREADS_KEY, JSON.stringify(nextThreads))
+        } catch {
+          // Ignore storage quota errors
+        }
+        return nextThreads
+      })
+    }
+
+    if (socket.connected) {
+      joinRoom()
+    }
+
+    socket.on('connect', joinRoom)
+    socket.on('dm:message:new', handleIncomingDm)
+
+    return () => {
+      socket.off('connect', joinRoom)
+      socket.off('dm:message:new', handleIncomingDm)
+      if (socket.connected) {
+        socket.emit('dm:leave', recipient)
+      }
+    }
+  }, [socket, recipient, user])
 
   useLayoutEffect(() => {
     const list = history.current
@@ -107,9 +169,23 @@ export default function MessagesPage() {
       <input type="search" aria-label="Search conversations" placeholder="Search conversations…" className={`${INPUT} max-w-xs ${mobileThreadOpen ? 'hidden lg:block' : ''}`} value={search} onChange={(event) => setSearch(event.target.value)} />
     }>
       <main className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-5 sm:px-7 lg:[@media(max-height:760px)]:gap-2 lg:[@media(max-height:760px)]:py-2">
-        <header className={mobileThreadOpen ? 'hidden lg:block' : undefined}>
-          <h1 className="text-2xl font-semibold">Messages</h1>
-          <p className="text-sm text-muted">Direct messages with your friends</p>
+        <header className={`flex flex-wrap items-center justify-between gap-2 ${mobileThreadOpen ? 'hidden lg:flex' : ''}`}>
+          <div>
+            <h1 className="text-2xl font-semibold">Messages</h1>
+            <p className="text-sm text-muted">Direct messages with your friends</p>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs ${
+              isConnected ? 'bg-success/15 text-success' : 'bg-foreground/10 text-muted'
+            }`}
+          >
+            {isConnected ? (
+              <Wifi className="size-3" aria-hidden="true" />
+            ) : (
+              <WifiOff className="size-3" aria-hidden="true" />
+            )}
+            {isConnected ? 'Live' : status === 'reconnecting' ? 'Reconnecting…' : 'Offline'}
+          </span>
         </header>
 
         <div className={`flex min-h-0 flex-1 flex-col gap-4 lg:flex-row ${mobileThreadOpen ? 'h-0' : 'lg:h-0'}`}>

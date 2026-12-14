@@ -1,6 +1,12 @@
 import * as membersRepository from "@/modules/workspace/repositories/members.repository";
-import { ConflictError, ForbiddenError, NotFoundError } from "@/errors/http-errors";
-import type { AddMemberInput, UpdateMemberRoleInput} from "@repo/shared";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@/errors/http-errors";
+import type { AddMemberInput, UpdateMemberRoleInput } from "@repo/shared";
+
+import { revokeWorkspaceAccess } from "@/realtime/emitters/workspace.emitter";
 
 export async function getMembers(workspaceId: string, userId: string) {
   const result = await membersRepository.getMembers(workspaceId, userId);
@@ -78,9 +84,7 @@ export async function updateMemberRole(
   );
 
   if (!result) {
-    throw new ForbiddenError(
-      "Cannot update this member's role",
-    );
+    throw new ForbiddenError("Cannot update this member's role");
   }
 
   return result;
@@ -98,8 +102,8 @@ export async function removeMember(
   );
 
   if (!removed) {
-    throw new ForbiddenError(
-      "Cannot remove this workspace member",
-    );
+    throw new ForbiddenError("Cannot remove this workspace member");
   }
+
+  revokeWorkspaceAccess(workspaceId, targetUserId);
 }

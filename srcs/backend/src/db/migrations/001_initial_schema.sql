@@ -83,7 +83,6 @@ CREATE TABLE conversations (
 CREATE TABLE conversation_participants (
     conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    last_read_at TIMESTAMPTZ,
     PRIMARY KEY (conversation_id, user_id)
 );
 
@@ -92,8 +91,7 @@ CREATE TABLE messages (
     conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
     sender_id BIGINT NOT NULL REFERENCES users(id),
     content TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    edited_at TIMESTAMPTZ
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE files (
@@ -170,9 +168,6 @@ CREATE INDEX idx_conversations_workspace_id
 
 CREATE INDEX idx_conversation_participants_user_id
     ON conversation_participants(user_id);
-
-CREATE INDEX idx_messages_conversation_created
-    ON messages(conversation_id, created_at);
 
 CREATE INDEX idx_files_owner_id
     ON files(owner_id);

@@ -642,10 +642,14 @@ export default function WorkspaceDetail({
       )}
 
       {view === 'Chat' && (
-        <WorkspaceChat name={workspace.name} description={workspaceDescription} memberCount={memberCount} messages={tabs.messages} onFiles={() => setView('Files')} onSend={(message) => {
-          setTabs((current) => ({ ...current, messages: [...current.messages, message] }))
-          addActivity('You sent a message', 'Chat')
-        }} />
+        <WorkspaceChat
+          workspaceId={workspace.id}
+          name={workspace.name}
+          description={workspaceDescription}
+          memberCount={memberCount}
+          onFiles={() => setView('Files')}
+          onMessageSent={() => addActivity('You sent a message', 'Chat')}
+        />
       )}
       {view === 'Files' && (
         <WorkspaceFiles name={workspace.name} files={tabs.files} onUpload={(file) => {
