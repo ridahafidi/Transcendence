@@ -14,3 +14,10 @@ export const directChatParamsSchema = z
     friendId: databaseIdSchema,
   })
   .strict();
+export const createDirectMessageSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, "Message cannot be empty")
+    .max(4000, "Message cannot exceed 4000 characters"),
+}).strict();

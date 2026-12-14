@@ -5,12 +5,10 @@ import * as directChatService from "@/modules/direct-chat/services/direct-chat.s
 import {
   directChatParamsSchema,
   messagePaginationSchema,
+  createDirectMessageSchema,
 } from "@repo/shared";
 
-import {
-  BadRequestError,
-  UnauthorizedError
-} from "@/errors/http-errors";
+import { BadRequestError } from "@/errors/http-errors";
 
 export async function getConversations(req: Request, res: Response) {
   const conversations = await directChatService.getConversationsByUserId(
@@ -21,23 +19,14 @@ export async function getConversations(req: Request, res: Response) {
     data: conversations,
   });
 }
-export async function getDirectMessages(
-  req: Request,
-  res: Response,
-) {
-
-  const paramsValidation =
-    directChatParamsSchema.safeParse(req.params);
+export async function getDirectMessages(req: Request, res: Response) {
+  const paramsValidation = directChatParamsSchema.safeParse(req.params);
 
   if (!paramsValidation.success) {
-    throw new BadRequestError(
-      "Invalid friend ID",
-      "INVALID_FRIEND_ID",
-    );
+    throw new BadRequestError("Invalid friend ID", "INVALID_FRIEND_ID");
   }
 
-  const queryValidation =
-    messagePaginationSchema.safeParse(req.query);
+  const queryValidation = messagePaginationSchema.safeParse(req.query);
 
   if (!queryValidation.success) {
     throw new BadRequestError(
@@ -49,15 +38,45 @@ export async function getDirectMessages(
   const { friendId } = paramsValidation.data;
   const { limit, before } = queryValidation.data;
 
-  const result =
-    await directChatService.getDirectMessages(
-      req.user!.id,
-      friendId,
-      limit,
-      before,
-    );
+  const result = await directChatService.getDirectMessages(
+    req.user!.id,
+    friendId,
+    limit,
+    before,
+  );
 
   res.status(200).json({
     data: result,
+  });
+}
+
+export async function createDirectMessage(req: Request, res: Response) {
+  const paramsValidation = directChatParamsSchema.safeParse(req.params);
+
+  if (!paramsValidation.success) {
+    throw new BadRequestError("Invalid friend ID", "INVALID_FRIEND_ID");
+  }
+
+  const bodyValidation = createDirectMessageSchema.safeParse(req.body);
+
+  if (!bodyValidation.success) {
+    throw new BadRequestError(
+      "Invalid message content",
+      "INVALID_MESSAGE_CONTENT",
+    );
+  }
+
+  const { friendId } = paramsValidation.data;
+  const { content } = bodyValidation.data;
+  const userId = req.user!.id;
+
+  const message = await directChatService.createDirectMessage({
+    userId,
+    friendId,
+    content,
+  });
+
+  res.status(201).json({
+    data: message,
   });
 }
