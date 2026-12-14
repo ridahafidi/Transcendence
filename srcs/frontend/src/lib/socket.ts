@@ -5,6 +5,7 @@ export type AppClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>
 
 export const socket: AppClientSocket = io({
   path: '/socket.io',
+  transports: ['websocket'],
   autoConnect: false,
   withCredentials: true,
   reconnection: true,

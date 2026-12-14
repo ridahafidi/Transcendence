@@ -28,16 +28,28 @@ export interface NotificationPayload {
   createdAt: string
 }
 
+export type SocketAck =
+  | { success: true }
+  | { success: false; error: { code: string; message: string } }
+
 export interface ServerToClientEvents {
   'notification:new': (notification: NotificationPayload) => void
   'notification:read': (payload: { id?: string; all?: boolean }) => void
+  'message:new': (message: ChatMessagePayload) => void
   'workspace:message:new': (message: ChatMessagePayload) => void
+  'workspace:access_revoked': (payload: { workspaceId: string }) => void
   'dm:message:new': (message: ChatMessagePayload) => void
 }
 
 export interface ClientToServerEvents {
-  'workspace:join': (workspaceId: string) => void
-  'workspace:leave': (workspaceId: string) => void
+  'workspace:join': (
+    payload: { workspaceId: string },
+    ack: (response: SocketAck) => void,
+  ) => void
+  'workspace:leave': (
+    payload: { workspaceId: string },
+    ack: (response: SocketAck) => void,
+  ) => void
   'dm:join': (conversationId: string) => void
   'dm:leave': (conversationId: string) => void
 }

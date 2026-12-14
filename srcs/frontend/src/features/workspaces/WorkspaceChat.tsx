@@ -89,17 +89,31 @@ export function WorkspaceChat({
 
   // 2. Join workspace Socket.IO room & listen for live messages
   useEffect(() => {
+    const targetWorkspaceId = String(workspaceId)
+    let active = true
+
     function joinRoom() {
-      socket.emit('workspace:join', workspaceId)
+      socket.emit('workspace:join', { workspaceId: targetWorkspaceId }, (res) => {
+        if (!active) return
+        if (!res?.success && res?.error?.message) {
+          setLoadError(res.error.message)
+        }
+      })
     }
 
     function handleIncomingMessage(raw: ChatMessagePayload) {
-      if (raw.workspaceId && String(raw.workspaceId) !== String(workspaceId)) {
+      if (raw.workspaceId && String(raw.workspaceId) !== targetWorkspaceId) {
         return
       }
-      const normalized = normalizeWorkspaceMessage(raw, workspaceId)
+      const normalized = normalizeWorkspaceMessage(raw, targetWorkspaceId)
       shouldStickToBottomRef.current = true
       setMessages((current) => appendUniqueMessage(current, normalized))
+    }
+
+    function handleAccessRevoked(payload: { workspaceId: string }) {
+      if (String(payload.workspaceId) === targetWorkspaceId) {
+        setLoadError('Your access to this workspace chat was revoked.')
+      }
     }
 
     if (socket.connected) {
@@ -107,13 +121,16 @@ export function WorkspaceChat({
     }
 
     socket.on('connect', joinRoom)
-    socket.on('workspace:message:new', handleIncomingMessage)
+    socket.on('message:new', handleIncomingMessage)
+    socket.on('workspace:access_revoked', handleAccessRevoked)
 
     return () => {
+      active = false
       socket.off('connect', joinRoom)
-      socket.off('workspace:message:new', handleIncomingMessage)
+      socket.off('message:new', handleIncomingMessage)
+      socket.off('workspace:access_revoked', handleAccessRevoked)
       if (socket.connected) {
-        socket.emit('workspace:leave', workspaceId)
+        socket.emit('workspace:leave', { workspaceId: targetWorkspaceId }, () => {})
       }
     }
   }, [socket, workspaceId])
