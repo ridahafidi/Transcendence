@@ -90,8 +90,6 @@ export function registerWorkspaceHandlers(socket: AppSocket): void {
   socket.on("workspace:leave", async (payload, ack) => {
     if (typeof ack !== "function") return;
 
-    if (typeof ack != "function") return;
-
     try {
       const validation = workspaceChatParamsSchema.safeParse(payload);
       if (!validation.success) {
