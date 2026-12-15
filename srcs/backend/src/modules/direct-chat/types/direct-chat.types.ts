@@ -55,3 +55,8 @@ export interface DirectConversation {
   friend: DirectChatFriend;
   lastMessage: LastMessage;
 }
+
+export interface DirectMessageEvent {
+  message: DirectMessage;
+  recipientId: string;
+}

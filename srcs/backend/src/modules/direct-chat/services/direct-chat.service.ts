@@ -9,6 +9,8 @@ import type {
   CreateDirectMessageData,
 } from "@/modules/direct-chat/types/direct-chat.types";
 
+import { emitDirectMessage } from "@/realtime/emitters/direct-chat.emitter";
+
 export async function getConversationsByUserId(
   userId: string,
 ): Promise<DirectConversation[]> {
@@ -100,7 +102,11 @@ export async function createDirectMessage(
     );
   }
 
-  // Future real-time integration goes here.
+  try {
+    emitDirectMessage(message, friendId);
+  } catch (error) {
+    console.error("[Socket.IO] Failed to broadcast direct message", error);
+  }
 
   return message;
 }
