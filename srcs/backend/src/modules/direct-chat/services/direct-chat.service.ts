@@ -1,19 +1,20 @@
 import * as directChatRepository from "@/modules/direct-chat/repositories/direct-chat.repository";
 
 import type { DirectConversation } from "@/modules/direct-chat/types/direct-chat.types";
-import {
-  BadRequestError,
-  ForbiddenError,
-} from "@/errors/http-errors";
+import { BadRequestError, ForbiddenError } from "@/errors/http-errors";
 
 import type {
   DirectMessagesResult,
+  DirectMessage,
+  CreateDirectMessageData,
 } from "@/modules/direct-chat/types/direct-chat.types";
+
 export async function getConversationsByUserId(
   userId: string,
 ): Promise<DirectConversation[]> {
   return directChatRepository.getConversationsByUserId(userId);
 }
+
 export async function getDirectMessages(
   userId: string,
   friendId: string,
@@ -30,7 +31,7 @@ export async function getDirectMessages(
   const access = await directChatRepository.getDirectChatAccess(
     userId,
     friendId,
-  );
+  ); // checks if the two users are already accepted friends
 
   if (!access) {
     throw new ForbiddenError(
@@ -40,6 +41,8 @@ export async function getDirectMessages(
   }
 
   if (!access.conversationId) {
+    // if the conversation is empty return null,
+    // once the first msg is sent it will create a new convo
     return {
       conversationId: null,
       messages: [],
@@ -74,4 +77,30 @@ export async function getDirectMessages(
       nextCursor,
     },
   };
+}
+
+export async function createDirectMessage(
+  data: CreateDirectMessageData,
+): Promise<DirectMessage> {
+  const { userId, friendId } = data;
+
+  if (userId === friendId) {
+    throw new BadRequestError(
+      "Cannot send a message to yourself",
+      "INVALID_CHAT_PARTICIPANT",
+    );
+  }
+
+  const message = await directChatRepository.createDirectMessage(data);
+
+  if (!message) {
+    throw new ForbiddenError(
+      "Direct chat access denied",
+      "DIRECT_CHAT_ACCESS_DENIED",
+    );
+  }
+
+  // Future real-time integration goes here.
+
+  return message;
 }
