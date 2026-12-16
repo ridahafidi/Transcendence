@@ -21,6 +21,17 @@ export interface UserProfile {
     avatar_file_id: string | null;
 }
 
+export interface PublicUserProfile {
+    id: string;
+    username: string;
+    display_name: string | null;
+    global_role: string;
+    created_at: Date;
+    badge_color: string;
+    bio: string | null;
+    avatar_file_id: string | null;
+}
+
 export interface UserCredentials {
     id: string;
     email: string;
@@ -89,6 +100,26 @@ export async function findUserById(id: string): Promise<UserProfile | null> {
          WHERE id = $1
          LIMIT 1`,
         [id]
+    );
+
+    return result.rows[0] ?? null;
+}
+
+export async function findPublicUserByUsername(username: string): Promise<PublicUserProfile | null> {
+    const result = await pool.query<PublicUserProfile>(
+        `SELECT
+            id,
+            username,
+            display_name,
+            global_role,
+            created_at,
+            badge_color,
+            bio,
+            avatar_file_id
+         FROM users
+         WHERE username = $1 AND is_active = TRUE
+         LIMIT 1`,
+        [username]
     );
 
     return result.rows[0] ?? null;

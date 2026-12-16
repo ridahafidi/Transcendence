@@ -8,6 +8,7 @@ export interface AuthContextValue {
     register: (payload: RegisterPayload) => Promise<AuthUser>;
     logout: () => Promise<void>;
     refreshUser: () => Promise<void>;
+    setUser: (user: AuthUser | null) => void;
 }
 export const AuthContext = createContext<AuthContextValue | null>(null);
 export function useAuth(): AuthContextValue {

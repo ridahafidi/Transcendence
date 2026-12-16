@@ -48,7 +48,7 @@ export const authApi = {
         await api.post('/auth/logout');
     },
     async getMe(): Promise<AuthUser> {
-      const { data } = await api.get<AuthUser>('/auth/me');
+      const { data } = await api.get<AuthUser>('/me');
       if (!data || typeof data !== 'object' || !('id' in data)) {
           throw new Error('Invalid auth response');
       }
