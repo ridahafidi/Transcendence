@@ -1,6 +1,7 @@
 import * as workspaceRepository from "@/modules/workspace/repositories/workspace.repository";
 import type { UpdateWorkspaceInput } from "@repo/shared";
 import { NotFoundError } from "@/errors/http-errors";
+import { revokeDeletedWorkspace } from "@/realtime/emitters/workspace.emitter";
 
 export async function getWorkspacesByUserId(
   userId: string,
@@ -45,6 +46,7 @@ export async function createWorkspace(
 
 export async function deleteWorkspace(workspaceId: string, userId: string) {
   await workspaceRepository.deleteWorkspace(workspaceId, userId);
+  revokeDeletedWorkspace(workspaceId);
 }
 
 export async function updateWorkspace(

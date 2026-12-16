@@ -147,3 +147,29 @@ export async function findOutgoingFriendRequests(userId: string): Promise<Friend
     return result.rows;
 
 }
+
+export async function findAcceptedFriendIds(
+  userId: string,
+): Promise<string[]> {
+  const result = await pool.query<{ id: string }>(
+    `
+    SELECT
+      CASE
+        WHEN requester_id = $1::BIGINT
+          THEN adresse_id
+        ELSE requester_id
+      END::TEXT AS id
+
+    FROM friendships
+
+    WHERE status = 'ACCEPTED'
+      AND (
+        requester_id = $1::BIGINT
+        OR adresse_id = $1::BIGINT
+      )
+    `,
+    [userId],
+  );
+
+  return result.rows.map((row) => row.id);
+}
