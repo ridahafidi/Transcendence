@@ -1,6 +1,15 @@
-import { findUserById, updateUserProfile } from '@/modules/users/repositories/user.repository';
+import {
+    findPublicUserByUsername,
+    findUserById,
+    updateUserProfile
+} from '@/modules/users/repositories/user.repository';
 import type { UpdateUserProfileData, UserProfile } from '@/modules/users/repositories/user.repository';
+import type { PublicUserProfile } from '@/modules/users/repositories/user.repository';
 import { AppError } from '@/errors/app-error';
+
+export async function getUserProfile(username: string): Promise<PublicUserProfile | null> {
+    return findPublicUserByUsername(username);
+}
 
 export async function getCurrentUser(userId: string): Promise<UserProfile | null> {
     const user = await findUserById(userId);

@@ -1,6 +1,7 @@
 import { api } from '@/lib/api'
 import type { AuthUser } from '@/features/auth/types/auth.types'
 
+<<<<<<< HEAD
 export interface PublicUserProfile {
   id: string
   username: string
@@ -12,6 +13,8 @@ export interface PublicUserProfile {
   avatarFileId: string | null
 }
 
+=======
+>>>>>>> dev
 export interface ProfileUpdatePayload {
   username?: string
   displayName?: string | null
@@ -55,6 +58,7 @@ export const profileApi = {
     return data
   },
 
+<<<<<<< HEAD
   async getUserByUsername(
     username: string,
     signal?: AbortSignal,
@@ -66,6 +70,8 @@ export const profileApi = {
     return data
   },
 
+=======
+>>>>>>> dev
   async updateProfile(payload: ProfileUpdatePayload): Promise<AuthUser> {
     const { data } = await api.patch<AuthUser>('/me', payload)
     return data

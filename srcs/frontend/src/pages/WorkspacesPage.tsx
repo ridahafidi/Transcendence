@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ProgressBar } from '../components/ProgressBar'
 import { Pagination } from '../components/Pagination'
 import AppShell from '../components/AppShell'
 import WorkspaceDetail from '../features/workspaces/WorkspaceDetail'
-import { workspacesApi } from '../features/workspaces/api/workspaces.api'
+import { calculateTaskProgress, workspacesApi } from '../features/workspaces/api/workspaces.api'
 import type {
+  UpdatedWorkspaceResult,
   WorkspaceFilter,
   WorkspaceItem,
+  WorkspaceMemberSummary,
   WorkspaceSort,
 } from '../features/workspaces/types/workspace.types'
 import { parseApiError } from '../features/auth/api/auth.api'
@@ -31,9 +33,17 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
     name,
     description,
     taskCount = 0,
+    doneTaskCount,
     progressPercentage = 0,
     members = [],
   } = workspace
+
+  const percent =
+    doneTaskCount !== undefined
+      ? taskCount === 0
+        ? 0
+        : Math.round((doneTaskCount * 100) / taskCount)
+      : progressPercentage
 
   return (
     <li className="min-w-0">
@@ -41,11 +51,13 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
         <div className="flex items-start justify-between gap-2">
           <h2 className="min-w-0 text-lg leading-tight wrap-anywhere">{name}</h2>
           <span className="shrink-0 rounded-full bg-foreground/5 px-2.5 py-1 text-xs text-primary">
-            {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
+            {doneTaskCount !== undefined && taskCount > 0
+              ? `${doneTaskCount}/${taskCount} done`
+              : `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
           </span>
         </div>
         <p className="mt-2 truncate text-sm text-muted" title={description ?? undefined}>{description || 'No description'}</p>
-        <div className="mt-3"><ProgressBar value={progressPercentage} label={`${name} task progress`} /></div>
+        <div className="mt-3"><ProgressBar value={percent} label={`${name} task progress`} /></div>
         <div className="mt-3 flex items-center justify-between gap-2">
           <ul className="flex min-h-8 -space-x-2" aria-label="Workspace members" role="list">
             {members.map((member) => (
@@ -59,7 +71,7 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
               </li>
             ))}
           </ul>
-          <span className="text-xs text-muted">{progressPercentage}%</span>
+          <span className="text-xs text-muted">{percent}%</span>
         </div>
       </Link>
     </li>
@@ -68,6 +80,7 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
 
 export default function WorkspacesPage() {
   const { workspaceId } = useParams()
+  const navigate = useNavigate()
   const [workspaces, setWorkspaces] = useState<WorkspaceItem[]>([])
   const [detailState, setDetailState] = useState<{
     id: string
@@ -86,6 +99,14 @@ export default function WorkspacesPage() {
   const [fetchedKey, setFetchedKey] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const previousWorkspaceId = useRef<string | undefined>(workspaceId)
+
+  useEffect(() => {
+    if (previousWorkspaceId.current && !workspaceId) {
+      setReloadKey((prev) => prev + 1)
+    }
+    previousWorkspaceId.current = workspaceId
+  }, [workspaceId])
 
   const [isCreating, setIsCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
@@ -102,31 +123,70 @@ export default function WorkspacesPage() {
   }, [search])
 
   useEffect(() => {
+    const controller = new AbortController()
     let active = true
 
     workspacesApi
-      .getWorkspaces({
-        sort,
-        page,
-        limit: PAGE_LIMIT,
-        search: debouncedSearch || undefined,
-        filter: filter !== 'all' ? filter : undefined,
-      })
-      .then((res) => {
+      .getWorkspaces(
+        {
+          sort,
+          page,
+          limit: PAGE_LIMIT,
+          search: debouncedSearch || undefined,
+          filter: filter !== 'all' ? filter : undefined,
+        },
+        controller.signal,
+      )
+      .then(async (res) => {
         if (!active) return
         setWorkspaces(res.workspaces)
         setTotalPages(res.totalPages)
         setError(null)
         setFetchedKey(listQueryKey)
+
+        if (res.workspaces.length === 0) return
+
+        const taskResults = await Promise.allSettled(
+          res.workspaces.map(async (ws) => {
+            const tasks = await workspacesApi.getTasks(ws.id, controller.signal)
+            return { id: ws.id, ...calculateTaskProgress(tasks) }
+          }),
+        )
+
+        if (!active || controller.signal.aborted) return
+
+        const statsById = new Map<
+          string,
+          { taskCount: number; doneTaskCount: number; progressPercentage: number }
+        >()
+        for (const result of taskResults) {
+          if (result.status === 'fulfilled') {
+            statsById.set(result.value.id, {
+              taskCount: result.value.taskCount,
+              doneTaskCount: result.value.doneTaskCount,
+              progressPercentage: result.value.progressPercentage,
+            })
+          }
+        }
+
+        if (statsById.size > 0) {
+          setWorkspaces((current) =>
+            current.map((ws) => {
+              const stats = statsById.get(ws.id)
+              return stats ? { ...ws, ...stats } : ws
+            }),
+          )
+        }
       })
       .catch((err) => {
-        if (!active) return
+        if (!active || controller.signal.aborted) return
         setError(parseApiError(err).message)
         setFetchedKey(listQueryKey)
       })
 
     return () => {
       active = false
+      controller.abort()
     }
   }, [listQueryKey, sort, page, debouncedSearch, filter])
 
@@ -194,6 +254,87 @@ export default function WorkspacesPage() {
     }
   }
 
+  const handleWorkspaceUpdated = useCallback((updated: UpdatedWorkspaceResult) => {
+    setWorkspaces((current) =>
+      current.map((item) =>
+        item.id === updated.id
+          ? { ...item, name: updated.name, description: updated.description }
+          : item,
+      ),
+    )
+    setDetailState((current) =>
+      current && current.workspace && current.workspace.id === updated.id
+        ? {
+            ...current,
+            workspace: {
+              ...current.workspace,
+              name: updated.name,
+              description: updated.description,
+            },
+          }
+        : current,
+    )
+  }, [])
+
+  const handleWorkspaceDeleted = useCallback(
+    (deletedId: string) => {
+      setWorkspaces((current) => current.filter((item) => item.id !== deletedId))
+      setDetailState(null)
+      navigate('/workspaces', { replace: true })
+    },
+    [navigate],
+  )
+
+  const handleMembersSynced = useCallback(
+    (targetWorkspaceId: string, nextMembers: WorkspaceMemberSummary[]) => {
+      setWorkspaces((current) =>
+        current.map((item) =>
+          item.id === targetWorkspaceId ? { ...item, members: nextMembers } : item,
+        ),
+      )
+      setDetailState((current) =>
+        current && current.workspace && current.workspace.id === targetWorkspaceId
+          ? {
+              ...current,
+              workspace: { ...current.workspace, members: nextMembers },
+            }
+          : current,
+      )
+    },
+    [],
+  )
+
+  const handleTaskStatsSynced = useCallback(
+    (
+      targetWorkspaceId: string,
+      taskCount: number,
+      doneTaskCount: number,
+      progressPercentage: number,
+    ) => {
+      setWorkspaces((current) =>
+        current.map((item) =>
+          item.id === targetWorkspaceId
+            ? { ...item, taskCount, doneTaskCount, progressPercentage }
+            : item,
+        ),
+      )
+      setDetailState((current) =>
+        current && current.workspace && current.workspace.id === targetWorkspaceId
+          ? {
+              ...current,
+              workspace: {
+                ...current.workspace,
+                taskCount,
+                doneTaskCount,
+                progressPercentage,
+              },
+            }
+          : current,
+      )
+    },
+    [],
+  )
+
   const detailForRoute = workspaceId && detailState?.id === workspaceId ? detailState : null
   const detailNotFound = Boolean(detailForRoute?.notFound)
   const detailLoading = Boolean(workspaceId && !workspaceFromList && (isLoading || !detailForRoute))
@@ -220,7 +361,15 @@ export default function WorkspacesPage() {
     }>
       {workspaceId ? (
         activeWorkspace ? (
-          <WorkspaceDetail key={activeWorkspace.id} workspace={activeWorkspace} search={search} />
+          <WorkspaceDetail
+            key={activeWorkspace.id}
+            workspace={activeWorkspace}
+            search={search}
+            onWorkspaceUpdated={handleWorkspaceUpdated}
+            onWorkspaceDeleted={handleWorkspaceDeleted}
+            onMembersSynced={handleMembersSynced}
+            onTaskStatsSynced={handleTaskStatsSynced}
+          />
         ) : (
           <main className="flex flex-1 items-center justify-center p-6 text-sm text-muted">
             {detailLoading ? 'Loading workspace…' : detailError ?? 'Unable to load workspace.'}
@@ -350,11 +499,11 @@ export default function WorkspacesPage() {
           <h2 id="new-workspace-title" className="text-xl font-semibold">New workspace</h2>
           <label className="grid gap-1 text-sm">
             Name
-            <input name="name" required minLength={2} maxLength={80} pattern={'.*\\S.*'} className={CONTROL} />
+            <input name="name" required minLength={2} maxLength={150} pattern={'.*\\S.*'} className={CONTROL} />
           </label>
           <label className="grid gap-1 text-sm">
             Description
-            <textarea name="description" rows={3} maxLength={240} className={CONTROL} />
+            <textarea name="description" rows={3} maxLength={2000} className={CONTROL} />
           </label>
           {createError && (
             <p className="rounded-md border border-danger/40 bg-danger/10 p-2 text-sm text-danger" role="alert">
