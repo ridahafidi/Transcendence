@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const databaseIdSchema = z
+export const databaseIdSchema = z
   .string()
   .regex(/^[1-9]\d{0,18}$/, "Invalid database ID")
   .refine((value) => {

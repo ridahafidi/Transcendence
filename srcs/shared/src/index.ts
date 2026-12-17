@@ -15,3 +15,4 @@ export * from "./members.schema";
 export * from "./task.schema";
 export * from "./workspace-chat.schema";
 export * from "./direct-chat.schema";
+export * from "./notification.schema";

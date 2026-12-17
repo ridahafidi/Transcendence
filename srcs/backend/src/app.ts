@@ -14,7 +14,7 @@ import apiKeyRoutes from '@/modules/api-keys/routes/api-key.routes';
 import publicApiRoutes from '@/modules/api-keys/routes/public-api.routes';
 import directChatRoutes from
   "@/modules/direct-chat/routes/direct-chat.routes";
-import notificationRoutes from "@/modules/notification/routes/notification.routes";
+import notificationRoutes from "@/modules/notifications/routes/notification.routes";
 
 const app: Express = express();
 app.use(sessionMiddleware);

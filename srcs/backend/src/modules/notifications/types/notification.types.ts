@@ -16,6 +16,7 @@ export type NotificationEntityType =
 
 export interface Notification {
   id: string;
+  userId: string;
   type: string;
   entityType: string | null;
   entityId: string | null;
