@@ -1,0 +1,55 @@
+export interface ChatMessageSender {
+  id: string
+  username: string
+  displayName: string | null
+  badgeColor?: string
+}
+
+export interface ChatMessagePayload {
+  id: string
+  workspaceId?: string
+  conversationId?: string
+  content: string
+  createdAt: string
+  sender?: ChatMessageSender
+  senderId?: string
+  senderUsername?: string
+  senderDisplayName?: string | null
+  senderBadgeColor?: string
+}
+
+export interface NotificationPayload {
+  id: string
+  type: string
+  entityType: string | null
+  entityId: string | null
+  message: string
+  isRead: boolean
+  createdAt: string
+}
+
+export type SocketAck =
+  | { success: true }
+  | { success: false; error: { code: string; message: string } }
+
+export interface ServerToClientEvents {
+  'notification:new': (notification: NotificationPayload) => void
+  'notification:read': (payload: { id?: string; all?: boolean }) => void
+  'message:new': (message: ChatMessagePayload) => void
+  'workspace:message:new': (message: ChatMessagePayload) => void
+  'workspace:access_revoked': (payload: { workspaceId: string }) => void
+  'dm:message:new': (message: ChatMessagePayload) => void
+}
+
+export interface ClientToServerEvents {
+  'workspace:join': (
+    payload: { workspaceId: string },
+    ack: (response: SocketAck) => void,
+  ) => void
+  'workspace:leave': (
+    payload: { workspaceId: string },
+    ack: (response: SocketAck) => void,
+  ) => void
+  'dm:join': (conversationId: string) => void
+  'dm:leave': (conversationId: string) => void
+}
