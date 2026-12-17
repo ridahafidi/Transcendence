@@ -12,8 +12,8 @@ services:
       dockerfile: frontend/Dockerfile
     volumes:
       - ./srcs/frontend:/app
+      - ./srcs/shared:/app/shared
       - /app/node_modules
-    ports: [ "5173:5173" ]
 
   backend:
     build:
@@ -24,23 +24,30 @@ services:
       - ./srcs/shared:/app/shared
       - /app/node_modules
     env_file: .env
-    ports: [ "3000:3000" ]
     depends_on:
-      db:
-        condition: service_healthy
+      - db
+    environment:
+      - ASSISTANT_INTERNAL_URL=http://assistant:3000
 
   db:
     build: srcs/db
     env_file: .env
     volumes:
       - db_data:/var/lib/postgresql/data
+
+
+  assistant:
+    build: srcs/assistant
+    env_file: .env
+    volumes:
+      - ./srcs/assistant:/app
     ports:
-      - "5432:5432"
-    healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
-      interval: 5s
-      timeout: 5s
-      retries: 5
+      - "3000:3000"
+    environment:
+      - EMBED_DIM=768
+      - EMBEDDING_MODEL=gemini-embedding-2
+      - GENERATION_MODEL=gemini-3.5-flash-lite
+      - EXPRESS_INTERNAL_URL=http://backend:3000
 
 volumes:
   db_data:
