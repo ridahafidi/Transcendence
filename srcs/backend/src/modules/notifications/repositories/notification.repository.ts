@@ -53,3 +53,19 @@ export async function getNotificationsByUserId(
     createdAt: row.createdAt.toISOString(),
   }));
 }
+
+export async function getUnreadCount(
+    userId: string,
+): Promise<number> {
+    const result = await pool.query<{ count: number }>(
+        `
+        SELECT COUNT(*)::INT AS count
+        FROM notifications
+        WHERE user_id = $1
+            AND is_read = FALSE
+        `,
+        [userId],
+    );
+
+    return result.rows[0].count;
+}

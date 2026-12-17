@@ -2,12 +2,12 @@ import { Router } from "express";
 
 import { authenticate } from "@/modules/auth/middlewares/authenticate";
 
-import * as notificationController from "@/modules/notifications/controllers/notification.controller";
+import { getNotifications, getUnreadNotificationsCount } from "@/modules/notifications/controllers/notification.controller";
 
 const router = Router();
 
 router.use(authenticate);
 
-router.get("/", notificationController.getNotifications);
-
+router.get("/", getNotifications);
+router.get("/unread-count", getUnreadNotificationsCount);
 export default router;

@@ -29,3 +29,15 @@ export async function getNotifications(req: Request, res: Response) {
     data: result,
   });
 }
+
+export async function getUnreadNotificationsCount(req: Request, res: Response) {
+  const count = await notificationService.getUnreadNotificationsCount(
+    req.user!.id,
+  );
+
+  res.status(200).json({
+    data: {
+      unreadCount: count,
+    },
+  });
+}

@@ -29,3 +29,11 @@ export async function getNotifications(
     },
   };
 }
+
+export async function getUnreadCount(userId: string) {
+  const unreadCount = await notificationRepository.getUnreadCount(userId);
+
+  return {
+    unreadCount,
+  };
+}
