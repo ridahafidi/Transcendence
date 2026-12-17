@@ -35,7 +35,7 @@ function NotificationButton() {
   const [isOpen, setIsOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
-  const { notifications, unreadCount, isConnected, markAsRead, markAllAsRead } = useNotifications()
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications()
 
   function handleSelectNotification(item: NotificationPayload) {
     markAsRead(item.id)
@@ -82,14 +82,7 @@ function NotificationButton() {
         className="absolute top-full right-0 z-20 mt-2 w-72 max-w-[85vw]"
       >
         <div className="flex items-center justify-between gap-2 border-b border-foreground/10 pb-2">
-          <div className="flex items-center gap-2">
-            <h2 className="font-semibold">Notifications</h2>
-            <span
-              title={isConnected ? 'Live updates connected' : 'Live updates offline'}
-              className={`size-2 rounded-full ${isConnected ? 'bg-success' : 'bg-muted/50'}`}
-              aria-hidden="true"
-            />
-          </div>
+          <h2 className="font-semibold">Notifications</h2>
           {unreadCount > 0 && (
             <button
               type="button"
