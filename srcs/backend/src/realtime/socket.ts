@@ -3,13 +3,30 @@ import { Server } from "socket.io";
 
 import type { AppSocketServer } from "./socket.types";
 
-import { socketAuthenticate } from "./middlewares/socket-auth.middleware";
-import { registerWorkspaceHandlers } from "./handlers/workspace.handler";
+import {
+  socketAuthenticate,
+} from "./middlewares/socket-auth.middleware";
+
+import {
+  registerWorkspaceHandlers,
+} from "./handlers/workspace.handler";
+
+import {
+  registerPresenceHandlers,
+} from "./handlers/presence.handler";
+
+import {
+  emitPresenceUpdate,
+} from "./emitters/presence.emitter";
+
 import { userRoom } from "./utils/rooms";
+import { isUserOnline } from "./utils/presence";
 
 let io: AppSocketServer | undefined;
 
-export function initializeSocket(httpServer: HTTPServer): AppSocketServer {
+export function initializeSocket(
+  httpServer: HTTPServer,
+): AppSocketServer {
   if (io) {
     throw new Error("Socket.IO is already initialized");
   }
@@ -20,51 +37,85 @@ export function initializeSocket(httpServer: HTTPServer): AppSocketServer {
     throw new Error("APP_URL is not configured");
   }
 
-  io = new Server(httpServer, {
-    cors: {
-      origin: allowedOrigin,
-      credentials: true,
+  const server: AppSocketServer = new Server(
+    httpServer,
+    {
+      cors: {
+        origin: allowedOrigin,
+        credentials: true,
+      },
+
+      allowRequest: (req, callback) =>
+        callback(
+          null,
+          req.headers.origin === allowedOrigin,
+        ),
     },
+  );
 
-    allowRequest: (req, callback) => {
-      const allowed = req.headers.origin === allowedOrigin;
-      // origin === undefined ||
+  io = server;
 
-      callback(null, allowed);
-    },
-  });
+  server.use(socketAuthenticate);
 
-  io.use(socketAuthenticate);
-
-  io.on("connection", (socket) => {
+  server.on("connection", (socket) => {
     const { userId, expiresAt } = socket.data;
+
+    // 1. Check the user's status before joining.
+
+    const wasOnline = isUserOnline(server, userId);
+
+    // 2. Join the user's personal room.
 
     socket.join(userRoom(userId));
 
-    registerWorkspaceHandlers(socket);
+    // 3. Register existing and new handlers.
 
-    console.log(`[Socket.IO] User ${userId} connected: ${socket.id}`);
+    registerWorkspaceHandlers(socket);
+    registerPresenceHandlers(server, socket);
+
+    // 4. Broadcast only the offline -> online transition.
+
+    if (!wasOnline) {
+      void emitPresenceUpdate(server, userId, true);
+    }
+
+    console.log(
+      `[Socket.IO] User ${userId} connected: ${socket.id}`,
+    );
+
+    // 5. Preserve JWT expiration handling.
 
     const expirationTimer = setTimeout(
-      () => {
-        socket.disconnect(true);
-      },
+      () => socket.disconnect(true),
       Math.max(0, expiresAt - Date.now()),
     );
+
+    // 6. Handle disconnection.
 
     socket.on("disconnect", (reason) => {
       clearTimeout(expirationTimer);
 
-      console.log(`[Socket.IO] User ${userId} disconnected: ${reason}`);
+      console.log(
+        `[Socket.IO] User ${userId} disconnected: ${reason}`,
+      );
+
+      // Socket.IO has already removed this socket
+      // from all its rooms.
+
+      if (!isUserOnline(server, userId)) {
+        void emitPresenceUpdate(server, userId, false);
+      }
     });
   });
 
-  return io;
+  return server;
 }
 
 export function getIO(): AppSocketServer {
   if (!io) {
-    throw new Error("Socket.IO has not been initialized");
+    throw new Error(
+      "Socket.IO has not been initialized",
+    );
   }
 
   return io;

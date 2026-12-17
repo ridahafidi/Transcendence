@@ -20,3 +20,12 @@ export type AppSocketServer = Server<
   Events,
   SocketData
 >;
+
+export interface PresenceUpdate {
+  userId: string;
+  isOnline: boolean;
+}
+
+export interface PresenceSnapshot {
+  onlineFriendIds: string[];
+}

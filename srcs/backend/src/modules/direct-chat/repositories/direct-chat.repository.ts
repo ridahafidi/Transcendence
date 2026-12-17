@@ -1,7 +1,9 @@
 import { pool } from "@/config/database";
 import type {
   DirectChatAccess,
+  DirectConversation,
   DirectMessage,
+  CreateDirectMessageData,
 } from "@/modules/direct-chat/types/direct-chat.types";
 
 export async function getConversationsByUserId(
@@ -71,6 +73,7 @@ export async function getConversationsByUserId(
     },
   }));
 }
+
 export async function getDirectChatAccess(
   userId: string,
   friendId: string,
@@ -105,6 +108,7 @@ export async function getDirectChatAccess(
 
   return result.rows[0] ?? null;
 }
+
 export async function getDirectMessages(
   conversationId: string,
   userId: string,
@@ -168,4 +172,145 @@ export async function getDirectMessages(
     ...row,
     createdAt: new Date(row.createdAt).toISOString(),
   }));
+}
+
+export async function createDirectMessage(
+  data: CreateDirectMessageData,
+): Promise<DirectMessage | null> {
+  const { userId, friendId, content } = data;
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // 1. Find and lock the accepted friendship.
+    const friendshipResult = await client.query<{
+      id: string;
+    }>(
+      `
+      SELECT f.id::TEXT AS id
+      FROM friendships f
+      WHERE f.status = 'ACCEPTED'
+        AND (
+          (
+            f.requester_id = $1::BIGINT
+            AND f.adresse_id = $2::BIGINT
+          )
+          OR
+          (
+            f.requester_id = $2::BIGINT
+            AND f.adresse_id = $1::BIGINT
+          )
+        )
+      FOR UPDATE OF f
+      `,
+      [userId, friendId],
+    );
+
+    const friendship = friendshipResult.rows[0];
+
+    if (!friendship) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    // 2. Create the conversation if it doesn't exist.
+    await client.query(
+      `
+      INSERT INTO conversations (
+        type,
+        friendship_id
+      )
+      VALUES ('DIRECT', $1::BIGINT)
+      ON CONFLICT (friendship_id) DO NOTHING
+      `,
+      [friendship.id],
+    );
+
+    // 3. Retrieve the conversation ID.
+    const conversationResult = await client.query<{
+      id: string;
+    }>(
+      `
+      SELECT id::TEXT AS id
+      FROM conversations
+      WHERE friendship_id = $1::BIGINT
+        AND type = 'DIRECT'
+      `,
+      [friendship.id],
+    );
+
+    const conversation = conversationResult.rows[0];
+
+    if (!conversation) {
+      throw new Error("Direct conversation could not be resolved");
+    }
+
+    // 4. Insert the message and retrieve its sender.
+    const messageResult = await client.query<DirectMessage>(
+      `
+      WITH inserted_message AS (
+        INSERT INTO messages (
+          conversation_id,
+          sender_id,
+          content
+        )
+        VALUES (
+          $1::BIGINT,
+          $2::BIGINT,
+          $3
+        )
+        RETURNING
+          id,
+          conversation_id,
+          sender_id,
+          content,
+          created_at
+      )
+
+      SELECT
+        m.id::TEXT AS id,
+        m.conversation_id::TEXT AS "conversationId",
+        m.content,
+
+        JSON_BUILD_OBJECT(
+          'id', u.id::TEXT,
+          'username', u.username,
+          'displayName', u.display_name,
+          'badgeColor', u.badge_color
+        ) AS sender,
+
+        m.created_at AS "createdAt"
+
+      FROM inserted_message m
+
+      JOIN users u
+        ON u.id = m.sender_id
+      `,
+      [conversation.id, userId, content],
+    );
+
+    const row = messageResult.rows[0];
+
+    if (!row) {
+      throw new Error("Message insertion failed");
+    }
+
+    const message: DirectMessage = {
+      ...row,
+      createdAt: new Date(row.createdAt).toISOString(),
+    };
+
+    // 5. Commit the transaction.
+
+    await client.query("COMMIT");
+
+    return message;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
