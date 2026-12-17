@@ -15,8 +15,29 @@ import publicApiRoutes from '@/modules/api-keys/routes/public-api.routes';
 import directChatRoutes from
   "@/modules/direct-chat/routes/direct-chat.routes";
 import notificationRoutes from "@/modules/notifications/routes/notification.routes";
+import swaggerUi from 'swagger-ui-express';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const app: Express = express();
+
+const openApiDocument = JSON.parse(
+    readFileSync(
+        fileURLToPath(new URL('./docs/openapi.json', import.meta.url)),
+        'utf-8'
+    )
+);
+
+app.get('/api/openapi.json', (_req: Request, res: Response) => {
+    res.json(openApiDocument);
+});
+
+app.use(
+    '/api/docs',
+    swaggerUi.serve,
+    swaggerUi.setup(openApiDocument)
+);
+
 app.use(sessionMiddleware);
 app.use(express.json());
 app.use(cookieParser());
