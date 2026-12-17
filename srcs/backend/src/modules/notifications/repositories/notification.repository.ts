@@ -54,7 +54,7 @@ export async function getNotificationsByUserId(
   }));
 }
 
-export async function getUnreadCount(
+export async function getUnreadNotificationsCount(
     userId: string,
 ): Promise<number> {
     const result = await pool.query<{ count: number }>(
@@ -68,4 +68,53 @@ export async function getUnreadCount(
     );
 
     return result.rows[0].count;
+}
+
+export async function markNotificationAsRead(
+    notificationId: string,
+    userId: string,
+): Promise<boolean> {
+    const result = await pool.query(
+        `
+        UPDATE notifications
+        SET is_read = TRUE
+        WHERE id = $1
+            AND user_id = $2
+        `,
+        [notificationId, userId],
+    );
+
+    return (result.rowCount ?? 0) > 0;
+}
+
+export async function markAllNotificationsAsRead(
+    userId: string,
+): Promise<number> {
+    const result = await pool.query(
+        `
+        UPDATE notifications
+        SET is_read = TRUE
+        WHERE user_id = $1
+            AND is_read = FALSE
+        `,
+        [userId],
+    );
+
+    return result.rowCount ?? 0;
+}
+
+export async function deleteNotification(
+    notificationId: string,
+    userId: string,
+): Promise<boolean> {
+    const result = await pool.query(
+        `
+        DELETE FROM notifications
+        WHERE id = $1
+            AND user_id = $2
+        `,
+        [notificationId, userId],
+    );
+
+    return (result.rowCount ?? 0) > 0;
 }
