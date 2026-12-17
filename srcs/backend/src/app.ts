@@ -12,6 +12,9 @@ import userRoutes from '@/modules/users/routes/user.routes';
 import adminRoutes from '@/modules/admin/routes/admin-user.routes';
 import apiKeyRoutes from '@/modules/api-keys/routes/api-key.routes';
 import publicApiRoutes from '@/modules/api-keys/routes/public-api.routes';
+import directChatRoutes from
+  "@/modules/direct-chat/routes/direct-chat.routes";
+import notificationRoutes from "@/modules/notifications/routes/notification.routes";
 
 const app: Express = express();
 app.use(sessionMiddleware);
@@ -31,6 +34,10 @@ app.use('/api/v1/api-keys', apiKeyRoutes);
 app.use('/api/public/v1', publicApiRoutes);
 
 app.use('/api/v1/workspaces', workspaceRoutes);
+
+app.use('/api/v1/conversations', directChatRoutes);
+
+app.use('/api/v1/notifications', notificationRoutes);
 
 app.get('/health', (_req: Request, res: Response) => {
     res.status(200).json({

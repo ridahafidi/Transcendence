@@ -113,3 +113,28 @@ export interface UpdateTaskPayload {
   dueDate?: string | null
   version: number
 }
+
+export interface WorkspaceChatSender {
+  id: string
+  username: string
+  displayName: string | null
+  badgeColor: string
+}
+
+export interface WorkspaceChatMessage {
+  id: string
+  workspaceId: string
+  content: string
+  sender: WorkspaceChatSender
+  createdAt: string
+}
+
+export interface WorkspaceMessagesPagination {
+  hasMore: boolean
+  nextCursor: string | null
+}
+
+export interface WorkspaceMessagesResponse {
+  messages: WorkspaceChatMessage[]
+  pagination: WorkspaceMessagesPagination
+}

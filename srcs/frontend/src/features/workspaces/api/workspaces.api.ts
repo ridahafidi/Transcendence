@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import type { ChatMessagePayload } from '@/lib/socket.types'
 import type {
   AddWorkspaceMemberPayload,
   CreateTaskPayload,
@@ -9,9 +10,11 @@ import type {
   UpdateWorkspaceMemberRolePayload,
   UpdateWorkspacePayload,
   UpdatedWorkspaceResult,
+  WorkspaceChatMessage,
   WorkspaceItem,
   WorkspaceMember,
   WorkspaceMemberRole,
+  WorkspaceMessagesResponse,
   WorkspaceTask,
 } from '../types/workspace.types'
 
@@ -80,6 +83,31 @@ function normalizeTask(task: WorkspaceTask): WorkspaceTask {
         }
       : null,
     version: Number(task.version),
+  }
+}
+
+export function normalizeWorkspaceMessage(
+  raw: WorkspaceChatMessage | ChatMessagePayload,
+  fallbackWorkspaceId = '',
+): WorkspaceChatMessage {
+  const sender = raw.sender ?? {
+    id: String(('senderId' in raw ? raw.senderId : '') ?? ''),
+    username: ('senderUsername' in raw ? raw.senderUsername : '') || 'unknown',
+    displayName: 'senderDisplayName' in raw ? (raw.senderDisplayName ?? null) : null,
+    badgeColor: ('senderBadgeColor' in raw ? raw.senderBadgeColor : undefined) || '#6366F1',
+  }
+
+  return {
+    id: String(raw.id),
+    workspaceId: String(raw.workspaceId ?? fallbackWorkspaceId),
+    content: raw.content,
+    sender: {
+      id: String(sender.id),
+      username: sender.username,
+      displayName: sender.displayName ?? null,
+      badgeColor: sender.badgeColor || '#6366F1',
+    },
+    createdAt: raw.createdAt,
   }
 }
 
@@ -252,5 +280,44 @@ export const workspacesApi = {
     await api.delete(
       `/workspaces/${encodeURIComponent(workspaceId)}/tasks/${encodeURIComponent(taskId)}`,
     )
+  },
+
+  async getWorkspaceMessages(
+    workspaceId: string,
+    params: { limit?: number; before?: string } = {},
+    signal?: AbortSignal,
+  ): Promise<WorkspaceMessagesResponse> {
+    const query: Record<string, string | number> = {}
+    if (params.limit !== undefined) query.limit = params.limit
+    if (params.before) query.before = params.before
+
+    const { data } = await api.get<RawDataEnvelope<WorkspaceMessagesResponse>>(
+      `/workspaces/${encodeURIComponent(workspaceId)}/messages`,
+      { params: query, signal },
+    )
+    const inner = unwrapData(data)
+    const rawMessages = Array.isArray(inner?.messages) ? inner.messages : []
+    const normalized = rawMessages
+      .map((msg) => normalizeWorkspaceMessage(msg, workspaceId))
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+
+    return {
+      messages: normalized,
+      pagination: {
+        hasMore: Boolean(inner?.pagination?.hasMore),
+        nextCursor: inner?.pagination?.nextCursor ? String(inner.pagination.nextCursor) : null,
+      },
+    }
+  },
+
+  async sendWorkspaceMessage(
+    workspaceId: string,
+    content: string,
+  ): Promise<WorkspaceChatMessage> {
+    const { data } = await api.post<RawDataEnvelope<WorkspaceChatMessage>>(
+      `/workspaces/${encodeURIComponent(workspaceId)}/messages`,
+      { content },
+    )
+    return normalizeWorkspaceMessage(unwrapData(data), workspaceId)
   },
 }
