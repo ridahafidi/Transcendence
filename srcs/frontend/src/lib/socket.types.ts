@@ -32,13 +32,29 @@ export type SocketAck =
   | { success: true }
   | { success: false; error: { code: string; message: string } }
 
+export interface DirectMessageEventPayload {
+  message: ChatMessagePayload
+  recipientId: string
+}
+
+export interface PresenceUpdatePayload {
+  userId: string
+  isOnline: boolean
+}
+
+export type PresenceGetAck =
+  | { success: true; data: { onlineFriendIds: string[] } }
+  | { success: false; error: { code: string; message: string } }
+
 export interface ServerToClientEvents {
   'notification:new': (notification: NotificationPayload) => void
   'notification:read': (payload: { id?: string; all?: boolean }) => void
   'message:new': (message: ChatMessagePayload) => void
   'workspace:message:new': (message: ChatMessagePayload) => void
   'workspace:access_revoked': (payload: { workspaceId: string }) => void
+  'direct:message:new': (payload: DirectMessageEventPayload) => void
   'dm:message:new': (message: ChatMessagePayload) => void
+  'presence:update': (payload: PresenceUpdatePayload) => void
 }
 
 export interface ClientToServerEvents {
@@ -50,6 +66,7 @@ export interface ClientToServerEvents {
     payload: { workspaceId: string },
     ack: (response: SocketAck) => void,
   ) => void
+  'presence:get': (ack: (response: PresenceGetAck) => void) => void
   'dm:join': (conversationId: string) => void
   'dm:leave': (conversationId: string) => void
 }

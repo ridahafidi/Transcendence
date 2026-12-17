@@ -18,6 +18,7 @@ import { Modal } from '../components/Modal'
 import { parseApiError } from '@/features/auth/api/auth.api'
 import { useAuth } from '@/features/auth/context/useAuth'
 import { friendshipsApi } from '@/features/friends/api/friendships.api'
+import { usePresence } from '@/features/realtime/hooks/usePresence'
 import type {
   FriendRequestItem,
   FriendUser,
@@ -85,23 +86,35 @@ function PersonCard({
   displayName,
   badgeColor,
   subtitle,
+  online,
   children,
 }: {
   username: string
   displayName: string | null
   badgeColor?: string | null
   subtitle?: string
+  online?: boolean
   children: ReactNode
 }) {
   const label = displayName || username
   return (
     <li className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-foreground/10 bg-surface p-3">
       <div className="flex min-w-0 items-center gap-3">
-        <Avatar
-          initials={profileInitials(label)}
-          badgeColor={badgeColor || deterministicBadgeColor(username)}
-          className="size-9 shrink-0 text-xs"
-        />
+        <span className="relative shrink-0">
+          <Avatar
+            initials={profileInitials(label)}
+            badgeColor={badgeColor || deterministicBadgeColor(username)}
+            className="size-9 text-xs"
+          />
+          {online !== undefined && (
+            <span
+              aria-hidden="true"
+              className={`absolute right-0 bottom-0 size-2.5 rounded-full ring-2 ring-surface ${
+                online ? 'bg-emerald-400' : 'bg-muted/60'
+              }`}
+            />
+          )}
+        </span>
         <div className="min-w-0">
           <Link
             to={`/users/${encodeURIComponent(username)}`}
@@ -110,7 +123,7 @@ function PersonCard({
             {label}
           </Link>
           <p className="truncate text-xs text-muted">
-            @{username}
+            {online !== undefined ? (online ? 'Online · ' : 'Offline · ') : ''}@{username}
             {subtitle ? ` · ${subtitle}` : ''}
           </p>
         </div>
@@ -122,6 +135,7 @@ function PersonCard({
 
 export default function FriendsPage() {
   const { user } = useAuth()
+  const { isOnline } = usePresence()
   const [search, setSearch] = useState(() => {
     const q = new URLSearchParams(window.location.search).get('q')?.trim()
     return q ? `@${q.replace(/^@/, '')}` : ''
@@ -739,6 +753,7 @@ export default function FriendsPage() {
                     username={friend.username}
                     displayName={friend.displayName}
                     badgeColor={friend.badgeColor}
+                    online={isOnline(friend.id)}
                   >
                     <Link
                       to={`/messages?to=${encodeURIComponent(friend.username)}`}

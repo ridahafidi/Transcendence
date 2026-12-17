@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Send, Wifi, WifiOff } from 'lucide-react'
+import { Send } from 'lucide-react'
 import { parseApiError } from '@/features/auth/api/auth.api'
 import { useAuth } from '@/features/auth/context/useAuth'
 import { useSocket } from '@/features/realtime/context/useSocket'
@@ -39,7 +39,7 @@ export function WorkspaceChat({
   onMessageSent?: () => void
 }) {
   const { user } = useAuth()
-  const { socket, status, isConnected } = useSocket()
+  const { socket } = useSocket()
 
   const [messages, setMessages] = useState<WorkspaceChatMessage[]>([])
   const [hasMore, setHasMore] = useState(false)
@@ -193,27 +193,11 @@ export function WorkspaceChat({
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(12rem,1fr)]">
       <section className={PANEL}>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-foreground/10 pb-3">
-          <div>
-            <h2 className="font-medium"># {channel}</h2>
-            <p className="mt-0.5 text-xs text-muted">
-              {memberCount} {memberCount === 1 ? 'member' : 'members'} · Workspace conversation
-            </p>
-          </div>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs ${
-              isConnected
-                ? 'bg-success/15 text-success'
-                : 'bg-foreground/10 text-muted'
-            }`}
-          >
-            {isConnected ? (
-              <Wifi className="size-3" aria-hidden="true" />
-            ) : (
-              <WifiOff className="size-3" aria-hidden="true" />
-            )}
-            {isConnected ? 'Live' : status === 'reconnecting' ? 'Reconnecting…' : 'Offline'}
-          </span>
+        <div className="border-b border-foreground/10 pb-3">
+          <h2 className="font-medium"># {channel}</h2>
+          <p className="mt-0.5 text-xs text-muted">
+            {memberCount} {memberCount === 1 ? 'member' : 'members'} · Workspace conversation
+          </p>
         </div>
 
         {loadError && (
