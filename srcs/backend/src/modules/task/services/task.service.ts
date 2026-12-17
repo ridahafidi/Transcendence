@@ -156,3 +156,62 @@ export async function deleteTask(
     );
   }
 }
+
+export async function getTaskById(
+  taskId: string,
+  requesterId: string,
+) {
+  // First, resolve the task's workspace.
+  const workspaceId = await taskRepository.getTaskWorkspaceId(taskId);
+
+  if (!workspaceId) {
+    throw new NotFoundError("Task not found");
+  }
+
+  // Then verify the requester belongs to that workspace.
+  const role = await membersRepository.getMemberRole(
+    workspaceId,
+    requesterId,
+  );
+
+  if (!role) {
+    throw new ForbiddenError(
+      "You are not a member of this workspace",
+    );
+  }
+
+  const task = await taskRepository.getTask(workspaceId, taskId);
+
+  if (!task) {
+    throw new NotFoundError("Task not found");
+  }
+
+  return task;
+}
+
+export async function updateTaskById(
+  taskId: string,
+  requesterId: string,
+  data: UpdateTaskInput,
+) {
+  const workspaceId = await taskRepository.getTaskWorkspaceId(taskId);
+
+  if (!workspaceId) {
+    throw new NotFoundError("Task not found");
+  }
+
+  return updateTask(workspaceId, taskId, requesterId, data);
+}
+
+export async function deleteTaskById(
+  taskId: string,
+  requesterId: string,
+): Promise<void> {
+  const workspaceId = await taskRepository.getTaskWorkspaceId(taskId);
+
+  if (!workspaceId) {
+    throw new NotFoundError("Task not found");
+  }
+
+  return deleteTask(workspaceId, taskId, requesterId);
+}
