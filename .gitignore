@@ -9,3 +9,5 @@ node_modules/
 
 # Ignore cookie files containing session data
 **/cookies.txt
+
+src/tests/.files-api-test.json

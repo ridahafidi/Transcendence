@@ -1,4 +1,8 @@
-import {readTheFile, saveFile, deleteFile} from '@/modules/files/services/local-storage.service';
+import {
+    deleteAvatarFile,
+    readAvatarFile,
+    saveAvatarFile
+} from '@/modules/files/services/local-storage.service';
 import {
     type FileRecord,
     type CreateFileData,
@@ -9,7 +13,6 @@ import {
     deleteFileRecord
 } from '@/modules/files/repositories/file.repository';
 import { pool } from '@/config/database';
-
 import { AppError } from '@/errors/app-error';
 
 function isValidImage(buffer: Buffer, extension: string): boolean {
@@ -33,14 +36,14 @@ function isValidImage(buffer: Buffer, extension: string): boolean {
 
 export async function uploadAvatar(userId: string, UploadedFileName: string): Promise<FileRecord | null> {
 
-    const buffer = await readTheFile(UploadedFileName);
+    const buffer = await readAvatarFile(UploadedFileName);
     const extension = UploadedFileName.split('.').pop() ?? '';
 
     if (!isValidImage(buffer, extension)) {
         throw new AppError('Invalid image content.', 400);
     }
 
-    const newStoredName = await saveFile(buffer, extension);
+    const newStoredName = await saveAvatarFile(buffer, extension);
 
     let client;
 
@@ -81,7 +84,7 @@ export async function uploadAvatar(userId: string, UploadedFileName: string): Pr
         // The new avatar is committed. Old avatar cleanup must not undo it.
         if (oldAvatarFile) {
             try {
-                await deleteFile(oldAvatarFile.stored_name);
+                await deleteAvatarFile(oldAvatarFile.stored_name);
                 await deleteFileRecord(client, oldAvatarFile.id);
             } catch (cleanupError) {
                 console.error('Failed to clean up old avatar:', cleanupError);
@@ -98,7 +101,7 @@ export async function uploadAvatar(userId: string, UploadedFileName: string): Pr
         }
 
         try {
-            await deleteFile(newStoredName);
+            await deleteAvatarFile(newStoredName);
         } catch (cleanupError) {
             console.error('Failed to delete new avatar file:', cleanupError);
         }
@@ -130,7 +133,7 @@ export async function getAvatar(userId: string): Promise<response | null> {
         return null;
     }
 
-    const buffer = await readTheFile(avatarFile.stored_name);
+    const buffer = await readAvatarFile(avatarFile.stored_name);
     const contentType = avatarFile.mime_type;
 
     return { buffer, contentType };
@@ -180,7 +183,7 @@ export async function deleteAvatar(userId: string): Promise<boolean> {
         cleanupClient.release();
     }
 
-    await deleteFile(oldAvatarFile.stored_name);
+    await deleteAvatarFile(oldAvatarFile.stored_name);
 
     return true;
 }

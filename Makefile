@@ -2,6 +2,7 @@ all: up
 
 up:
 	mkdir -p srcs/backend/backend/uploads/avatars
+	mkdir -p srcs/backend/backend/uploads/files
 	docker compose up -d --build
 
 down:

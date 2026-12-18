@@ -16,3 +16,21 @@ export * from "./task.schema";
 export * from "./workspace-chat.schema";
 export * from "./direct-chat.schema";
 export * from "./notification.schema";
+
+
+// Explicit exports prevent conflicting names from leaking through.
+export {
+    MAX_FILE_SIZE,
+    supportedExtensionSchema,
+    MIMETypeSchema,
+    extensionToMIMETypeMap,
+    previewableMIMETypes,
+    fileNameSchema,
+    normalizedMIMETypeSchema,
+    fileMetadataValidationSchema,
+} from './file-upload.schema';
+
+export type {
+    SupportedExtension,
+    SupportedMIMEType,
+} from './file-upload.schema';
