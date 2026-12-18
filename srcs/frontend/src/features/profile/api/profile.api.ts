@@ -1,6 +1,17 @@
 import { api } from '@/lib/api'
 import type { AuthUser } from '@/features/auth/types/auth.types'
 
+export interface PublicUserProfile {
+  id: string
+  username: string
+  displayName: string | null
+  globalRole: string
+  createdAt: string
+  badgeColor: string
+  bio: string | null
+  avatarFileId: string | null
+}
+
 export interface ProfileUpdatePayload {
   username?: string
   displayName?: string | null
@@ -41,6 +52,17 @@ export function getAvatarUrl(avatarFileId?: string | null): string | undefined {
 export const profileApi = {
   async getMe(): Promise<AuthUser> {
     const { data } = await api.get<AuthUser>('/me')
+    return data
+  },
+
+  async getUserByUsername(
+    username: string,
+    signal?: AbortSignal,
+  ): Promise<PublicUserProfile> {
+    const { data } = await api.get<PublicUserProfile>(
+      `/users/${encodeURIComponent(username)}`,
+      { signal },
+    )
     return data
   },
 
