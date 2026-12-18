@@ -8,6 +8,12 @@ import type { AddMemberInput, UpdateMemberRoleInput } from "@repo/shared";
 
 import { revokeWorkspaceAccess } from "@/realtime/emitters/workspace.emitter";
 
+import type { Notification } from "@/modules/notifications/types/notification.types";
+import { pool } from "@/config/database";
+import { emitNewNotification } from "@/realtime/emitters/notification.emitter";
+import * as notificationService from "@/modules/notifications/services/notification.service";
+import { getWorkspaceName } from "../repositories/workspace.repository";
+
 export async function getMembers(workspaceId: string, userId: string) {
   const result = await membersRepository.getMembers(workspaceId, userId);
 
@@ -43,20 +49,38 @@ export async function addMember(
   if (!targetUser) {
     throw new NotFoundError("User not found"); // check if the user already in this workspace
   }
+  const client = await pool.connect();
+  let result;
+  let notification: Notification | null = null;
 
   try {
-    const result = await membersRepository.addMember(
+    await client.query("BEGIN");
+    result = await membersRepository.addMember(
       workspaceId,
       targetUser.id,
       data.role,
+      client,
     );
 
     if (!result) {
       throw new ForbiddenError("You do not have permission to add this member");
     }
 
-    return result;
+    const workspaceName = await getWorkspaceName(workspaceId, client);
+    notification = await notificationService.createNotification(
+      {
+        userId: targetUser.id,
+        actorId: requesterId,
+        type: "WORKSPACE_ADDED",
+        entityType: "WORKSPACE",
+        entityId: workspaceId,
+        message: `You have been added to the workspace "${workspaceName}"`,
+      },
+      client,
+    );
+    await client.query("COMMIT");
   } catch (error) {
+    await client.query("ROLLBACK");
     if (
       error instanceof Error &&
       "code" in error &&
@@ -68,25 +92,56 @@ export async function addMember(
     }
 
     throw error;
+  } finally {
+    client.release();
   }
+  emitNewNotification(notification);
+  return result;
 }
+
 export async function updateMemberRole(
   workspaceId: string,
   requesterId: string,
   targetUserId: string,
   data: UpdateMemberRoleInput,
 ) {
-  const result = await membersRepository.updateMemberRole(
-    workspaceId,
-    requesterId,
-    targetUserId,
-    data.role,
-  );
+  const client = await pool.connect();
+  let notification: Notification | null = null;
+  let result;
 
-  if (!result) {
-    throw new ForbiddenError("Cannot update this member's role");
+  try {
+    await client.query("BEGIN");
+    result = await membersRepository.updateMemberRole(
+      workspaceId,
+      requesterId,
+      targetUserId,
+      data.role,
+      client,
+    );
+
+    if (!result) {
+      throw new ForbiddenError("Cannot update this member's role");
+    }
+    const workspaceName = await getWorkspaceName(workspaceId, client);
+    notification = await notificationService.createNotification(
+      {
+        userId: targetUserId,
+        actorId: requesterId,
+        type: "WORKSPACE_ROLE_CHANGED",
+        entityType: "WORKSPACE",
+        entityId: workspaceId,
+        message: `Your role in the workspace ${workspaceName} has been updated to ${data.role}`,
+      },
+      client,
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
-
+  emitNewNotification(notification);
   return result;
 }
 
@@ -95,15 +150,41 @@ export async function removeMember(
   requesterId: string,
   targetUserId: string,
 ): Promise<void> {
-  const removed = await membersRepository.removeMember(
-    workspaceId,
-    requesterId,
-    targetUserId,
-  );
+  const client = await pool.connect();
+  let notification: Notification | null = null;
 
-  if (!removed) {
-    throw new ForbiddenError("Cannot remove this workspace member");
+  try {
+    await client.query("BEGIN");
+    const removed = await membersRepository.removeMember(
+      workspaceId,
+      requesterId,
+      targetUserId,
+      client,
+    );
+
+    if (!removed) {
+      throw new ForbiddenError("Cannot remove this workspace member");
+    }
+    const workspaceName = await getWorkspaceName(workspaceId, client);
+    notification = await notificationService.createNotification(
+      {
+        userId: targetUserId,
+        actorId: requesterId,
+        type: "WORKSPACE_REMOVED",
+        entityType: "WORKSPACE",
+        entityId: workspaceId,
+        message: `You have been removed from the workspace "${workspaceName}"`,
+      },
+      client,
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
 
   revokeWorkspaceAccess(workspaceId, targetUserId);
+  emitNewNotification(notification);
 }

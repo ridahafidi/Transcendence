@@ -1,7 +1,16 @@
 import * as taskRepository from "@/modules/task/repositories/task.repository";
 import * as membersRepository from "@/modules/workspace/repositories/members.repository";
-import { ForbiddenError, ConflictError, BadRequestError, NotFoundError } from "@/errors/http-errors";
-import type { CreateTaskInput, UpdateTaskInput} from "@repo/shared";
+import {
+  ForbiddenError,
+  ConflictError,
+  BadRequestError,
+  NotFoundError,
+} from "@/errors/http-errors";
+import type { CreateTaskInput, UpdateTaskInput } from "@repo/shared";
+import { pool } from "@/config/database";
+import { createTaskAssignmentNotifications } from "@/modules/notifications/utils/notification.utils";
+import type { Notification } from "@/modules/notifications/types/notification.types";
+import { emitNewNotification } from "@/realtime/emitters/notification.emitter";
 
 export async function getTasks(workspaceId: string, requesterId: string) {
   const role = await membersRepository.getMemberRole(workspaceId, requesterId);
@@ -17,24 +26,20 @@ export async function createTask(
   requesterId: string,
   data: CreateTaskInput,
 ) {
-  const requesterRole =
-    await membersRepository.getMemberRole(
-      workspaceId,
-      requesterId,
-    );
+  const requesterRole = await membersRepository.getMemberRole(
+    workspaceId,
+    requesterId,
+  );
 
   if (!requesterRole) {
-    throw new ForbiddenError(
-      "You are not a member of this workspace",
-    );
+    throw new ForbiddenError("You are not a member of this workspace");
   }
 
   if (data.assigneeId !== null) {
-    const assigneeRole =
-      await membersRepository.getMemberRole(
-        workspaceId,
-        data.assigneeId,
-      );
+    const assigneeRole = await membersRepository.getMemberRole(
+      workspaceId,
+      data.assigneeId,
+    );
 
     if (!assigneeRole) {
       throw new BadRequestError(
@@ -44,18 +49,40 @@ export async function createTask(
     }
   }
 
-  const result = await taskRepository.createTask(
-    workspaceId,
-    requesterId,
-    data,
-  );
+  let result;
+  const client = await pool.connect();
+  let notifications: Notification[] = [];
 
-  if (!result) {
-    throw new ConflictError(
-      "Workspace membership changed. Please retry",
+  try {
+    await client.query("BEGIN");
+    result = await taskRepository.createTask(
+      workspaceId,
+      requesterId,
+      data,
+      client,
     );
-  }
 
+    if (!result) {
+      throw new ConflictError("Workspace membership changed. Please retry");
+    }
+    notifications = await createTaskAssignmentNotifications(
+      {
+        taskId: result.id,
+        taskTitle: result.title,
+        actorId: requesterId,
+        previousAssigneeId: null,
+        newAssigneeId: result.assignee?.id ?? null,
+      },
+      client,
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  for (const notification of notifications) emitNewNotification(notification);
   return result;
 }
 
@@ -65,35 +92,21 @@ export async function updateTask(
   requesterId: string,
   data: UpdateTaskInput,
 ) {
-  const role = await membersRepository.getMemberRole(
-    workspaceId,
-    requesterId,
-  );
+  const role = await membersRepository.getMemberRole(workspaceId, requesterId);
 
   if (!role) {
-    throw new ForbiddenError(
-      "You are not a member of this workspace",
-    );
+    throw new ForbiddenError("You are not a member of this workspace");
   }
 
-  const task = await taskRepository.findTask(
-    workspaceId,
-    taskId,
-  );
-
-  if (!task) {
+  if (!(await taskRepository.findTask(workspaceId, taskId))) {
     throw new NotFoundError("Task not found");
   }
 
-  if (
-    data.assigneeId !== undefined &&
-    data.assigneeId !== null
-  ) {
-    const assigneeRole =
-      await membersRepository.getMemberRole(
-        workspaceId,
-        data.assigneeId,
-      );
+  if (data.assigneeId !== undefined && data.assigneeId !== null) {
+    const assigneeRole = await membersRepository.getMemberRole(
+      workspaceId,
+      data.assigneeId,
+    );
 
     if (!assigneeRole) {
       throw new BadRequestError(
@@ -102,20 +115,46 @@ export async function updateTask(
       );
     }
   }
+  let result;
+  let notifications: Notification[] = [];
+  const client = await pool.connect();
 
-  const result = await taskRepository.updateTask(
-    workspaceId,
-    taskId,
-    requesterId,
-    data,
-  );
-
-  if (!result) {
-    throw new ConflictError(
-      "Task or workspace membership has changed. Refresh and retry",
+  try {
+    await client.query("BEGIN");
+    const row = await taskRepository.updateTask(
+      workspaceId,
+      taskId,
+      requesterId,
+      data,
+      client,
     );
-  }
 
+    if (!row) {
+      throw new ConflictError(
+        "Task or workspace membership has changed. Refresh and retry",
+      );
+    }
+    const { previousAssigneeId, ...task } = row;
+    result = task;
+
+    notifications = await createTaskAssignmentNotifications(
+      {
+        taskId: task.id,
+        taskTitle: task.title,
+        actorId: requesterId,
+        previousAssigneeId: previousAssigneeId ?? null,
+        newAssigneeId: task.assignee?.id ?? null,
+      },
+      client,
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  for (const notification of notifications) emitNewNotification(notification);
   return result;
 }
 
@@ -124,21 +163,13 @@ export async function deleteTask(
   taskId: string,
   requesterId: string,
 ): Promise<void> {
-  const role = await membersRepository.getMemberRole(
-    workspaceId,
-    requesterId,
-  );
+  const role = await membersRepository.getMemberRole(workspaceId, requesterId);
 
   if (!role) {
-    throw new ForbiddenError(
-      "You are not a member of this workspace",
-    );
+    throw new ForbiddenError("You are not a member of this workspace");
   }
 
-  const task = await taskRepository.findTask(
-    workspaceId,
-    taskId,
-  );
+  const task = await taskRepository.findTask(workspaceId, taskId);
 
   if (!task) {
     throw new NotFoundError("Task not found");
@@ -151,9 +182,7 @@ export async function deleteTask(
   );
 
   if (!deleted) {
-    throw new ForbiddenError(
-      "Cannot delete this task",
-    );
+    throw new ForbiddenError("Cannot delete this task");
   }
 }
 
