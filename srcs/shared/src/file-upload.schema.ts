@@ -1,7 +1,5 @@
 
 import { z } from 'zod';
-import { extensionSchema as baseExtensionSchema } from './storage_schema';
-
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MiB
 
 // Only extensions explicitly approved for uploads.
@@ -18,6 +16,19 @@ export const supportedExtensionSchema = z.enum([
 ]);
 
 export type SupportedExtension = z.infer<typeof supportedExtensionSchema>;
+
+const storedFileNameSchema = z.string()
+    .trim()
+    .min(1, 'File name cannot be empty')
+    .max(255, 'File name is too long')
+    .regex(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|gif|webp|pdf|txt|csv|zip)$/i,
+        'Invalid stored file name',
+    );
+
+export const generalFileReadSchema = z.object({
+    fileName: storedFileNameSchema,
+});
 
 // MIME types accepted by the backend.
 export const MIMETypeSchema = z.enum([

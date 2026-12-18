@@ -28,6 +28,7 @@ export {
     fileNameSchema,
     normalizedMIMETypeSchema,
     fileMetadataValidationSchema,
+    generalFileReadSchema
 } from './file-upload.schema';
 
 export type {

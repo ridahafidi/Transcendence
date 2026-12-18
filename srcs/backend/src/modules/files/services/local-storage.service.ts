@@ -2,7 +2,11 @@ import 'dotenv/config';
 import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { fileReadSchema, fileUploadSchema, extensionSchema } from '@repo/shared';
+import {
+    fileUploadSchema,
+    supportedExtensionSchema,
+    generalFileReadSchema,
+} from '@repo/shared';
 import { AppError } from '@/errors/app-error';
 
 export type StorageArea = 'avatar' | 'file';
@@ -31,7 +35,7 @@ export async function saveFile(
     extension: string,
     area: StorageArea = 'file'
 ): Promise<string> {
-    const extensionResult = extensionSchema.safeParse(extension.toLowerCase());
+    const extensionResult = supportedExtensionSchema.safeParse(extension.toLowerCase());
 
     if (!extensionResult.success) {
         throw new AppError(
@@ -62,7 +66,7 @@ export async function saveFile(
 }
 
 export async function readTheFile(fileName: string, area: StorageArea = 'file'): Promise<Buffer> {
-    const fileNameResult = fileReadSchema.safeParse({ fileName });
+    const fileNameResult = generalFileReadSchema.safeParse({ fileName });
 
     if (!fileNameResult.success) {
         throw new AppError(
@@ -78,7 +82,7 @@ export async function readTheFile(fileName: string, area: StorageArea = 'file'):
 }
 
 export async function deleteFile(fileName: string, area: StorageArea = 'file'): Promise<void> {
-    const fileNameResult = fileReadSchema.safeParse({ fileName });
+    const fileNameResult = generalFileReadSchema.safeParse({ fileName });
 
     if (!fileNameResult.success) {
         throw new AppError(
