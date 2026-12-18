@@ -28,6 +28,7 @@ services:
       - db
     environment:
       - ASSISTANT_INTERNAL_URL=http://assistant:3000
+      - ALLOWED_ORIGINS=https://localhost,https://assistant
 
   db:
     build: srcs/db
