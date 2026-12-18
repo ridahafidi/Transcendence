@@ -1,4 +1,5 @@
 import { pool } from "@/config/database";
+import type { PoolClient } from "pg";
 import type { AddMemberInput, UpdateMemberRoleInput } from "@repo/shared";
 
 export interface WorkspaceMember {
@@ -92,12 +93,29 @@ export async function findUserByUsername(
   return result.rows[0] ?? null;
 }
 
+export async function getUsernameById(
+  userId: string,
+  client: PoolClient,
+): Promise<string | null> {
+  const result = await client.query<{ username: string }>(
+    `
+      SELECT username::TEXT AS username
+      FROM users
+      WHERE id = $1
+    `,
+    [userId],
+  );
+
+  return result.rows[0]?.username ?? null;
+}
+
 export async function addMember(
   workspaceId: string,
   targetUserId: string,
   role: AddMemberInput["role"],
+  client: PoolClient,
 ) {
-  const result = await pool.query(
+  const result = await client.query(
     `
     INSERT INTO workspace_members (
       workspace_id,
@@ -121,8 +139,9 @@ export async function updateMemberRole(
   requesterId: string,
   targetUserId: string,
   role: UpdateMemberRoleInput["role"],
+  client: PoolClient,
 ) {
-  const result = await pool.query(
+  const result = await client.query(
     `
     UPDATE workspace_members AS target
     SET role = $4
@@ -150,8 +169,9 @@ export async function removeMember(
   workspaceId: string,
   requesterId: string,
   targetUserId: string,
+  client: PoolClient,
 ): Promise<boolean> {
-  const result = await pool.query(
+  const result = await client.query(
     `
     WITH removed_member AS (
         DELETE FROM workspace_members AS target
