@@ -137,6 +137,7 @@ Currently protected endpoints:
 | POST | `/api/v1/admin/users` | Create user |
 | PATCH | `/api/v1/admin/users/:id` | Update user |
 | DELETE | `/api/v1/admin/users/:id` | Deactivate user |
+| PATCH | `/api/v1/admin/users/:id/enable` | Enable user |
 
 The frontend does not need to send a separate role parameter or administrator ID.
 

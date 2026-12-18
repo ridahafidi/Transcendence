@@ -154,6 +154,17 @@ export async function deactivateUser(userId: string): Promise<boolean> {
     return true; // User deactivated successfully   
 }
 
+export async function enableUser(userId: string): Promise<UserData | null> {
+    const result = await pool.query<UserData>(`
+        UPDATE users
+        SET is_active = TRUE, updated_at = NOW()
+        WHERE id = $1
+        RETURNING id, username, email, display_name, is_active, global_role, created_at, updated_at
+    `, [userId]);
+
+    return result.rows[0] ?? null;
+}
+
 export async function countActiveAdmins(): Promise<number> {
     const result = await pool.query<{ count: string }>(`
         SELECT COUNT(*) AS count

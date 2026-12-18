@@ -34,6 +34,7 @@ All endpoints require an authenticated administrator.
 | POST | `/api/v1/admin/users` | Create a user |
 | PATCH | `/api/v1/admin/users/:id` | Update username or email |
 | DELETE | `/api/v1/admin/users/:id` | Deactivate a user |
+| PATCH | `/api/v1/admin/users/:id/enable` | Enable a user |
 
 ### Authentication
 
@@ -292,6 +293,44 @@ The user's database record and associated historical data are preserved.
 
 The frontend should therefore treat `is_active: false` as a deactivated account, not as a permanently deleted record.
 
+### 3.6 Enable User
+
+**PATCH** `/api/v1/admin/users/:id/enable`
+
+Enables a user account by setting `is_active` to `true`. No request body is required.
+Calling this endpoint for an account that is already active succeeds and returns the
+current user record.
+
+Example:
+
+```http
+PATCH /api/v1/admin/users/3/enable
+```
+
+Successful response:
+
+```json
+{
+  "message": "User enabled successfully.",
+  "user": {
+    "id": "3",
+    "username": "user2",
+    "email": "user2@transcendence.local",
+    "display_name": null,
+    "is_active": true,
+    "global_role": "USER",
+    "created_at": "2026-12-04T22:43:16.390Z",
+    "updated_at": "2026-12-05T20:45:00.000Z"
+  }
+}
+```
+
+Possible errors:
+
+- `401 Unauthorized` — Authentication required.
+- `403 Forbidden` — Administrator privileges required.
+- `404 Not Found` — User does not exist.
+
 ---
 
 ## 4. User Object
@@ -432,6 +471,7 @@ The following backend functionality has been implemented:
 - [x] Update email.
 - [x] Prevent duplicate usernames and emails.
 - [x] Deactivate users using soft deletion.
+- [x] Enable previously deactivated users.
 - [x] Prevent self-deactivation.
 - [x] Implement last-active-admin protection.
 - [x] Require authentication.
@@ -442,4 +482,4 @@ Manual HTTP tests were completed for listing, retrieval, creation, updating, dea
 
 The last-active-admin protection is implemented but has not yet been directly verified through an HTTP request.
 
-**The frontend can now integrate with the five endpoints listed in Section 2.**
+**The frontend can now integrate with the six endpoints listed in Section 2.**
