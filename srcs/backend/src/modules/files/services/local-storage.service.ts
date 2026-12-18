@@ -1,21 +1,41 @@
+import 'dotenv/config';
 import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { fileReadSchema, fileUploadSchema, extensionSchema } from '@repo/shared';
+import {
+    fileUploadSchema,
+    supportedExtensionSchema,
+    generalFileReadSchema,
+} from '@repo/shared';
 import { AppError } from '@/errors/app-error';
 
-const STORAGE_PATH: string = process.env.LOCAL_STORAGE_PATH ?? '';
+export type StorageArea = 'avatar' | 'file';
 
-if (!STORAGE_PATH) {
-    throw new Error('LOCAL_STORAGE_PATH is not defined.');
+const STORAGE_PATHS: Record<StorageArea, string> = {
+    avatar: process.env.AVATAR_STORAGE_PATH ?? process.env.LOCAL_STORAGE_PATH ?? '',
+    file: process.env.FILE_STORAGE_PATH ?? ''
+};
+
+for (const [area, storagePath] of Object.entries(STORAGE_PATHS)) {
+    if (!storagePath) {
+        throw new Error(`${area.toUpperCase()}_STORAGE_PATH is not defined.`);
+    }
 }
 
-export async function ensureStorageDirectory(): Promise<void> {
-    await mkdir(STORAGE_PATH, { recursive: true });
+export function getStoragePath(area: StorageArea): string {
+    return STORAGE_PATHS[area];
 }
 
-export async function saveFile(buffer: Buffer, extension: string): Promise<string> {
-    const extensionResult = extensionSchema.safeParse(extension);
+export async function ensureStorageDirectory(area: StorageArea = 'file'): Promise<void> {
+    await mkdir(getStoragePath(area), { recursive: true });
+}
+
+export async function saveFile(
+    buffer: Buffer,
+    extension: string,
+    area: StorageArea = 'file'
+): Promise<string> {
+    const extensionResult = supportedExtensionSchema.safeParse(extension.toLowerCase());
 
     if (!extensionResult.success) {
         throw new AppError(
@@ -37,16 +57,16 @@ export async function saveFile(buffer: Buffer, extension: string): Promise<strin
 
     const newFileName = `${randomUUID()}.${extensionResult.data}`;
 
-    await ensureStorageDirectory();
+    await ensureStorageDirectory(area);
 
-    const filePath = join(STORAGE_PATH, newFileName);
+    const filePath = join(getStoragePath(area), newFileName);
     await writeFile(filePath, buffer, { flag: 'wx' });
 
     return newFileName;
 }
 
-export async function readTheFile(fileName: string): Promise<Buffer> {
-    const fileNameResult = fileReadSchema.safeParse({ fileName });
+export async function readTheFile(fileName: string, area: StorageArea = 'file'): Promise<Buffer> {
+    const fileNameResult = generalFileReadSchema.safeParse({ fileName });
 
     if (!fileNameResult.success) {
         throw new AppError(
@@ -56,13 +76,13 @@ export async function readTheFile(fileName: string): Promise<Buffer> {
         );
     }
 
-    const filePath = join(STORAGE_PATH, fileNameResult.data.fileName);
+    const filePath = join(getStoragePath(area), fileNameResult.data.fileName);
 
     return await readFile(filePath);
 }
 
-export async function deleteFile(fileName: string): Promise<void> {
-    const fileNameResult = fileReadSchema.safeParse({ fileName });
+export async function deleteFile(fileName: string, area: StorageArea = 'file'): Promise<void> {
+    const fileNameResult = generalFileReadSchema.safeParse({ fileName });
 
     if (!fileNameResult.success) {
         throw new AppError(
@@ -72,7 +92,19 @@ export async function deleteFile(fileName: string): Promise<void> {
         );
     }
 
-    const filePath = join(STORAGE_PATH, fileNameResult.data.fileName);
+    const filePath = join(getStoragePath(area), fileNameResult.data.fileName);
 
     await unlink(filePath);
+}
+
+export function saveAvatarFile(buffer: Buffer, extension: string): Promise<string> {
+    return saveFile(buffer, extension, 'avatar');
+}
+
+export function readAvatarFile(fileName: string): Promise<Buffer> {
+    return readTheFile(fileName, 'avatar');
+}
+
+export function deleteAvatarFile(fileName: string): Promise<void> {
+    return deleteFile(fileName, 'avatar');
 }

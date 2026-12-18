@@ -11,9 +11,9 @@ import {
 } from '@/modules/files/services/file.service';
 
 import {
-    saveFile,
-    readTheFile,
-    deleteFile,
+    saveAvatarFile,
+    readAvatarFile,
+    deleteAvatarFile,
 } from '@/modules/files/services/local-storage.service';
 
 import {
@@ -65,7 +65,7 @@ async function main(): Promise<void> {
             'base64'
         );
 
-        const firstSourceFile = await saveFile(firstImageBuffer, 'png');
+        const firstSourceFile = await saveAvatarFile(firstImageBuffer, 'png');
         sourceFileNames.push(firstSourceFile);
 
         console.log('[PASS] Create first test image');
@@ -126,7 +126,7 @@ async function main(): Promise<void> {
             Buffer.from('replacement-avatar-test')
         ]);
 
-        const secondSourceFile = await saveFile(secondImageBuffer, 'png');
+        const secondSourceFile = await saveAvatarFile(secondImageBuffer, 'png');
         sourceFileNames.push(secondSourceFile);
 
         console.log('[PASS] Create replacement test image');
@@ -187,7 +187,7 @@ async function main(): Promise<void> {
 
         // 9. Verify the old physical file was deleted.
         await assert.rejects(
-            () => readTheFile(firstAvatarFileName),
+            () => readAvatarFile(firstAvatarFileName),
             { code: 'ENOENT' }
         );
 
@@ -250,7 +250,7 @@ async function main(): Promise<void> {
 
         // 13. Verify replacement physical file deletion.
         await assert.rejects(
-            () => readTheFile(secondAvatarFileName),
+            () => readAvatarFile(secondAvatarFileName),
             { code: 'ENOENT' }
         );
 
@@ -347,7 +347,7 @@ async function main(): Promise<void> {
 
         for (const fileName of allFiles) {
             try {
-                await deleteFile(fileName);
+                await deleteAvatarFile(fileName);
 
             } catch (error) {
                 if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {

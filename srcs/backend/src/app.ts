@@ -18,6 +18,7 @@ import notificationRoutes from "@/modules/notifications/routes/notification.rout
 import swaggerUi from 'swagger-ui-express';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import fileRoutes from '@/modules/files/routes/file.routes';
 
 const app: Express = express();
 
@@ -44,6 +45,7 @@ app.use(cookieParser());
 
 app.use('/api/v1/auth', authRoutes);
 
+
 app.use('/api/v1', userRoutes);
 
 app.use('/api/v1/friendships', friendshipRoutes);
@@ -55,6 +57,8 @@ app.use('/api/v1/api-keys', apiKeyRoutes);
 app.use('/api/public/v1', publicApiRoutes);
 
 app.use('/api/v1/workspaces', workspaceRoutes);
+
+app.use('/api/v1/files', fileRoutes);
 
 app.use('/api/v1/conversations', directChatRoutes);
 
