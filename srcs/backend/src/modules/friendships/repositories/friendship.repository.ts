@@ -1,5 +1,5 @@
 import {pool} from '@/config/database';
-
+import type { PoolClient } from 'pg';
 
 export interface Friendship{
     id: string;
@@ -26,14 +26,27 @@ export interface FriendshipRequest extends FriendshipUser {
     friendship_id: string;
 }
 
-export async function findFriendshipBetweenUsers(userId: string, otherUserId: string): Promise<Friendship | null> {
-    const result = await pool.query<Friendship>(
+export async function findFriendshipBetweenUsers(
+    userId: string,
+    otherUserId: string,
+    client?: PoolClient,
+): Promise<Friendship | null> {
+    const db = client ?? pool;
+
+    const result = await db.query<Friendship>(
         `
-        SELECT *
+        SELECT
+            id::TEXT AS id,
+            requester_id,
+            adresse_id,
+            status,
+            created_at,
+            updated_at
         FROM friendships
         WHERE (requester_id = $1 AND adresse_id = $2)
            OR (requester_id = $2 AND adresse_id = $1)
         LIMIT 1
+        FOR UPDATE
         `,
         [userId, otherUserId]
     );
@@ -41,58 +54,84 @@ export async function findFriendshipBetweenUsers(userId: string, otherUserId: st
     return result.rows[0] || null;
 }
 
-export async function createFriendshipRequest(data: CreateFriendshipData): Promise<Friendship | null> {
+export async function createFriendshipRequest(
+    data: CreateFriendshipData,
+    client?: PoolClient,
+): Promise<Friendship | null> {
+    const db = client ?? pool;
 
-
-    const result = await pool.query<Friendship>(
-        `INSERT INTO friendships(
-                requester_id,
-                adresse_id,
-                status
+    const result = await db.query<Friendship>(
+        `
+        INSERT INTO friendships (
+            requester_id,
+            adresse_id,
+            status
         )
         VALUES ($1, $2, $3)
         RETURNING
-        id,
-        requester_id,
-        adresse_id,
-        status,
-        created_at,
-        updated_at`,
-        [
-            data.requesterId,
-            data.adresseId,
-            'PENDING'
-        ]
+            id::TEXT AS id,
+            requester_id,
+            adresse_id,
+            status,
+            created_at,
+            updated_at
+        `,
+        [data.requesterId, data.adresseId, 'PENDING']
     );
+
     return result.rows[0] || null;
 }
 
 
+export async function findFriendshipById(
+    friendshipId: string,
+    client?: PoolClient,
+): Promise<Friendship | null> {
+    const db = client ?? pool;
 
-export async function findFriendshipById(friendshipId: string): Promise<Friendship | null> {
-    const result = await pool.query<Friendship>(
-        `SELECT *
+    const result = await db.query<Friendship>(
+        `
+        SELECT
+            id::TEXT AS id,
+            requester_id,
+            adresse_id,
+            status,
+            created_at,
+            updated_at
         FROM friendships
-        WHERE id = $1`,
+        WHERE id = $1
+        FOR UPDATE
+        `,
         [friendshipId]
     );
+
     return result.rows[0] || null;
 }
 
-export async function updateFriendshipStatus(friendshipId: string, status: 'PENDING' | 'ACCEPTED'): Promise<Friendship | null> {
-    const result = await pool.query<Friendship>(
-        `UPDATE friendships
-        SET status = $1,
-        updated_at = NOW()
-        WHERE id = $2
+export async function updateFriendshipStatus(
+    friendshipId: string,
+    acceptingUserId: string,
+    client: PoolClient,
+): Promise<Friendship | null> {
+    const result = await client.query<Friendship>(
+        `
+        UPDATE friendships
+        SET status = 'ACCEPTED',
+            updated_at = NOW()
+        WHERE id = $1
+          AND adresse_id = $2
+          AND status = 'PENDING'
         RETURNING
-        id,
-        requester_id,
-        adresse_id,
-        status,
-        created_at,
-        updated_at`,[status, friendshipId]
+            id::TEXT AS id,
+            requester_id,
+            adresse_id,
+            status,
+            created_at,
+            updated_at
+        `,
+        [friendshipId, acceptingUserId]
     );
+
     return result.rows[0] || null;
 }
 
@@ -172,4 +211,20 @@ export async function findAcceptedFriendIds(
   );
 
   return result.rows.map((row) => row.id);
+}
+
+export async function findFriendshipUserById(
+    userId: string,
+    client: PoolClient,
+): Promise<{ id: string; username: string } | null> {
+    const result = await client.query<{ id: string; username: string }>(
+        `
+        SELECT id::TEXT AS id, username
+        FROM users
+        WHERE id = $1
+        `,
+        [userId]
+    );
+
+    return result.rows[0] || null;
 }
