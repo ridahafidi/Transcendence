@@ -6,6 +6,7 @@ import { getUserbyIdController } from '@/modules/admin/controllers/get-user.cont
 import { createAdminUserController } from '@/modules/admin/controllers/create-user.controller';
 import { updateAdminUserController } from '@/modules/admin/controllers/update-user.controller';
 import { deactivateAdminUserController } from '@/modules/admin/controllers/deactivate-user.controller';
+import { enableAdminUserController } from '@/modules/admin/controllers/enable-user.controller';
 
 const adminRouter = Router();
 
@@ -19,4 +20,5 @@ adminRouter.get('/users/:id', getUserbyIdController);
 adminRouter.post('/users', createAdminUserController);
 adminRouter.patch('/users/:id', updateAdminUserController);
 adminRouter.delete('/users/:id', deactivateAdminUserController); 
+adminRouter.patch('/users/:id/enable', enableAdminUserController);
 export default adminRouter;

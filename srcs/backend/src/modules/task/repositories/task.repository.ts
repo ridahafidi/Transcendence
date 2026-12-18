@@ -269,3 +269,56 @@ export async function deleteTask(
 
   return result.rowCount === 1;
 }
+
+export async function getTaskWorkspaceId(taskId: string): Promise<string | null> {
+  const result = await pool.query(
+    `
+    SELECT workspace_id::TEXT AS "workspaceId"
+    FROM tasks
+    WHERE id = $1
+    `,
+    [taskId],
+  );
+
+  return result.rows[0]?.workspaceId ?? null;
+}
+
+export async function getTask(workspaceId: string, taskId: string) {
+  const result = await pool.query(
+    `
+    SELECT
+      t.id::TEXT AS id,
+      t.workspace_id::TEXT AS "workspaceId",
+      t.title,
+      t.description,
+      t.status,
+      t.priority,
+
+      CASE
+        WHEN u.id IS NULL THEN NULL
+        ELSE JSON_BUILD_OBJECT(
+          'id', u.id::TEXT,
+          'username', u.username,
+          'displayName', u.display_name,
+          'badgeColor', u.badge_color
+        )
+      END AS assignee,
+
+      t.created_by::TEXT AS "createdBy",
+      t.due_date AS "dueDate",
+      t.created_at AS "createdAt",
+      t.updated_at AS "updatedAt",
+      t.version
+
+    FROM tasks AS t
+    LEFT JOIN users AS u
+      ON u.id = t.assignee_id
+
+    WHERE t.workspace_id = $1
+      AND t.id = $2;
+    `,
+    [workspaceId, taskId],
+  );
+
+  return result.rows[0] ?? null;
+}
