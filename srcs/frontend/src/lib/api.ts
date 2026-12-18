@@ -12,7 +12,7 @@ export const api = axios.create({
 const AUTH_SKIP_REFRESH = ['/auth/login', '/auth/register', '/auth/refresh',
 '/auth/logout'];
 let refreshPromise: Promise<void> | null = null;
-async function refreshSession(): Promise<void> {
+export async function refreshSession(): Promise<void> {
     if (!refreshPromise) {
         refreshPromise = api
         .post('/auth/refresh')
