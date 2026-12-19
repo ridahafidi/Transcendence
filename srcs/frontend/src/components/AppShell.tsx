@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Bell, Menu } from 'lucide-react'
+import { Bell, Menu, Trash2 } from 'lucide-react'
 import Sidebar from './Sidebar'
 import { Avatar } from './Avatar'
 import { Dropdown } from './Dropdown'
@@ -9,7 +9,7 @@ import { profileInitials } from '../features/settings/profile-preview'
 import { useAuth } from '@/features/auth/context/useAuth'
 import { getAvatarUrl } from '@/features/profile/api/profile.api'
 import { useNotifications } from '@/features/realtime/hooks/useNotifications'
-import type { NotificationPayload } from '@/lib/socket.types'
+import type { NotificationItem } from '@/features/notifications/types/notifications.types'
 
 function formatNotificationTime(isoDate: string): string {
   const date = new Date(isoDate)
@@ -17,16 +17,24 @@ function formatNotificationTime(isoDate: string): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-function resolveNotificationTarget(item: NotificationPayload): string | null {
-  const entityType = item.entityType?.toLowerCase() ?? ''
-  if (entityType.includes('workspace') && item.entityId) {
+function resolveNotificationTarget(item: NotificationItem): string | null {
+  const type = item.type.toUpperCase()
+  const entityType = item.entityType?.toUpperCase() ?? ''
+
+  if (type === 'WORKSPACE_REMOVED') {
+    return '/workspaces'
+  }
+  if (entityType === 'WORKSPACE' && item.entityId) {
     return `/workspaces/${encodeURIComponent(item.entityId)}`
   }
-  if (entityType.includes('friend')) {
-    return '/friends'
+  if (entityType === 'TASK') {
+    return '/workspaces'
   }
-  if (entityType.includes('message') || entityType.includes('conversation')) {
+  if (entityType === 'CONVERSATION') {
     return '/messages'
+  }
+  if (entityType === 'FRIENDSHIP' || type.startsWith('FRIEND_')) {
+    return '/friends'
   }
   return null
 }
@@ -35,10 +43,26 @@ function NotificationButton() {
   const [isOpen, setIsOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
-  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications()
+  const {
+    notifications,
+    unreadCount,
+    unreadOnly,
+    hasMore,
+    isLoading,
+    isLoadingMore,
+    error,
+    changeFilter,
+    loadMore,
+    reload,
+    markAsRead,
+    markAllAsRead,
+    deleteNotification,
+  } = useNotifications()
 
-  function handleSelectNotification(item: NotificationPayload) {
-    markAsRead(item.id)
+  function handleSelectNotification(item: NotificationItem) {
+    if (!item.isRead) {
+      void markAsRead(item.id)
+    }
     const target = resolveNotificationTarget(item)
     setIsOpen(false)
     if (target) {
@@ -79,32 +103,77 @@ function NotificationButton() {
         id="workspace-notifications"
         aria-label="Notifications"
         hidden={!isOpen}
-        className="absolute top-full right-0 z-20 mt-2 w-72 max-w-[85vw]"
+        className="absolute top-full right-0 z-20 mt-2 w-80 max-w-[90vw]"
       >
         <div className="flex items-center justify-between gap-2 border-b border-foreground/10 pb-2">
           <h2 className="font-semibold">Notifications</h2>
           {unreadCount > 0 && (
             <button
               type="button"
-              onClick={markAllAsRead}
+              onClick={() => void markAllAsRead()}
               className="cursor-pointer text-xs text-primary hover:underline"
             >
               Mark all read
             </button>
           )}
         </div>
-        {notifications.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">No notifications yet.</p>
+
+        <div className="mt-2 flex gap-1.5" role="group" aria-label="Notification filter">
+          <button
+            type="button"
+            aria-pressed={!unreadOnly}
+            onClick={() => changeFilter(false)}
+            className="cursor-pointer rounded-md border border-foreground/10 px-2 py-0.5 text-xs text-muted hover:bg-foreground/5 aria-pressed:border-primary/40 aria-pressed:bg-primary/10 aria-pressed:text-primary"
+          >
+            All
+          </button>
+          <button
+            type="button"
+            aria-pressed={unreadOnly}
+            onClick={() => changeFilter(true)}
+            className="cursor-pointer rounded-md border border-foreground/10 px-2 py-0.5 text-xs text-muted hover:bg-foreground/5 aria-pressed:border-primary/40 aria-pressed:bg-primary/10 aria-pressed:text-primary"
+          >
+            Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}
+          </button>
+        </div>
+
+        {error && (
+          <div
+            className="mt-2 flex items-center justify-between gap-2 rounded-md border border-danger/40 bg-danger/10 p-2 text-xs text-danger"
+            role="alert"
+          >
+            <span className="min-w-0 truncate">{error}</span>
+            <button
+              type="button"
+              onClick={() => void reload()}
+              className="shrink-0 cursor-pointer underline"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {isLoading && notifications.length === 0 ? (
+          <p className="mt-3 text-sm text-muted" role="status">
+            Loading notifications…
+          </p>
+        ) : notifications.length === 0 ? (
+          <p className="mt-3 text-sm text-muted">
+            {unreadOnly ? 'No unread notifications.' : 'No notifications yet.'}
+          </p>
         ) : (
-          <ul className="mt-2 grid max-h-64 gap-1 overflow-y-auto" role="list">
+          <ul className="mt-2 grid max-h-72 gap-1 overflow-y-auto pr-0.5" role="list">
             {notifications.map((item) => (
-              <li key={item.id}>
+              <li
+                key={item.id}
+                className={`group flex items-start gap-1 rounded-md p-1.5 hover:bg-foreground/5 ${
+                  item.isRead ? 'text-muted' : 'bg-primary/5 text-foreground'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => handleSelectNotification(item)}
-                  className={`flex w-full cursor-pointer items-start gap-2 rounded-md p-2 text-left text-sm hover:bg-foreground/5 ${
-                    item.isRead ? 'text-muted' : 'bg-primary/5 text-foreground'
-                  }`}
+                  className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 text-left text-sm"
                 >
                   <span
                     className={`mt-1.5 size-1.5 shrink-0 rounded-full ${
@@ -119,9 +188,34 @@ function NotificationButton() {
                     </span>
                   </span>
                 </button>
+                <button
+                  type="button"
+                  aria-label="Delete notification"
+                  title="Delete notification"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    void deleteNotification(item.id)
+                  }}
+                  className="shrink-0 cursor-pointer rounded p-1 text-muted hover:bg-danger/15 hover:text-danger"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                </button>
               </li>
             ))}
           </ul>
+        )}
+
+        {hasMore && !isLoading && (
+          <div className="mt-2 border-t border-foreground/10 pt-2 text-center">
+            <button
+              type="button"
+              disabled={isLoadingMore}
+              onClick={() => void loadMore()}
+              className="w-full cursor-pointer rounded-md border border-foreground/15 py-1 text-xs text-muted hover:bg-foreground/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isLoadingMore ? 'Loading…' : 'Load more'}
+            </button>
+          </div>
         )}
       </Dropdown>
     </div>
