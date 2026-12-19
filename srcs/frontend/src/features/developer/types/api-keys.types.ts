@@ -20,9 +20,30 @@ export interface PublicUserMeResponse {
   createdAt: string
 }
 
+export type PublicApiMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
+
+export type PublicApiEndpointId =
+  | 'me'
+  | 'workspaces'
+  | 'listTasks'
+  | 'createTask'
+  | 'getTask'
+  | 'updateTask'
+  | 'deleteTask'
+
+export interface PublicApiRequestOptions {
+  apiKey: string
+  method: PublicApiMethod
+  path: string
+  params?: Record<string, string | number>
+  body?: unknown
+}
+
 export interface PublicApiTestResult {
+  method: PublicApiMethod
+  url: string
   status: number
-  data: PublicUserMeResponse | { message?: string }
+  data: unknown
   rateLimit?: string
   rateLimitRemaining?: string
 }

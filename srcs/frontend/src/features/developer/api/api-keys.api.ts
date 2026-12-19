@@ -3,8 +3,8 @@ import { api } from '@/lib/api'
 import type {
   ApiKeyItem,
   CreateApiKeyResponse,
+  PublicApiRequestOptions,
   PublicApiTestResult,
-  PublicUserMeResponse,
 } from '../types/api-keys.types'
 
 interface RawApiKeyItem {
@@ -53,16 +53,40 @@ export const apiKeysApi = {
     return data
   },
 
-  async testPublicMe(plaintextKey: string): Promise<PublicApiTestResult> {
-    const response = await axios.get<PublicUserMeResponse>('/api/public/v1/me', {
-      headers: { 'X-API-Key': plaintextKey.trim() },
+  async executePublicRequest({
+    apiKey,
+    method,
+    path,
+    params,
+    body,
+  }: PublicApiRequestOptions): Promise<PublicApiTestResult> {
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`
+    const fullPath = `/api/public/v1${normalizedPath}`
+
+    const response = await axios.request({
+      url: fullPath,
+      method,
+      params,
+      data: body,
+      headers: {
+        'X-API-Key': apiKey.trim(),
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
       validateStatus: () => true,
       timeout: 10000,
     })
 
+    const queryString = params
+      ? new URLSearchParams(
+          Object.entries(params).map(([key, value]) => [key, String(value)]),
+        ).toString()
+      : ''
+
     return {
+      method,
+      url: queryString ? `${fullPath}?${queryString}` : fullPath,
       status: response.status,
-      data: response.data,
+      data: response.status === 204 ? null : response.data,
       rateLimit: response.headers['ratelimit-limit']
         ? String(response.headers['ratelimit-limit'])
         : undefined,
@@ -70,5 +94,75 @@ export const apiKeysApi = {
         ? String(response.headers['ratelimit-remaining'])
         : undefined,
     }
+  },
+
+  testPublicMe(plaintextKey: string): Promise<PublicApiTestResult> {
+    return this.executePublicRequest({
+      apiKey: plaintextKey,
+      method: 'GET',
+      path: '/me',
+    })
+  },
+
+  publicGetWorkspaces(
+    plaintextKey: string,
+    params: { page?: number; limit?: number } = {},
+  ): Promise<PublicApiTestResult> {
+    const query: Record<string, string | number> = {}
+    if (params.page !== undefined) query.page = params.page
+    if (params.limit !== undefined) query.limit = params.limit
+    return this.executePublicRequest({
+      apiKey: plaintextKey,
+      method: 'GET',
+      path: '/workspaces',
+      params: Object.keys(query).length ? query : undefined,
+    })
+  },
+
+  publicGetTasks(plaintextKey: string, workspaceId: string): Promise<PublicApiTestResult> {
+    return this.executePublicRequest({
+      apiKey: plaintextKey,
+      method: 'GET',
+      path: '/tasks',
+      params: { workspaceId: workspaceId.trim() },
+    })
+  },
+
+  publicCreateTask(plaintextKey: string, body: Record<string, unknown>): Promise<PublicApiTestResult> {
+    return this.executePublicRequest({
+      apiKey: plaintextKey,
+      method: 'POST',
+      path: '/tasks',
+      body,
+    })
+  },
+
+  publicGetTask(plaintextKey: string, taskId: string): Promise<PublicApiTestResult> {
+    return this.executePublicRequest({
+      apiKey: plaintextKey,
+      method: 'GET',
+      path: `/tasks/${encodeURIComponent(taskId.trim())}`,
+    })
+  },
+
+  publicUpdateTask(
+    plaintextKey: string,
+    taskId: string,
+    body: Record<string, unknown>,
+  ): Promise<PublicApiTestResult> {
+    return this.executePublicRequest({
+      apiKey: plaintextKey,
+      method: 'PUT',
+      path: `/tasks/${encodeURIComponent(taskId.trim())}`,
+      body,
+    })
+  },
+
+  publicDeleteTask(plaintextKey: string, taskId: string): Promise<PublicApiTestResult> {
+    return this.executePublicRequest({
+      apiKey: plaintextKey,
+      method: 'DELETE',
+      path: `/tasks/${encodeURIComponent(taskId.trim())}`,
+    })
   },
 }

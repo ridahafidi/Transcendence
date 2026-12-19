@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import {
   Check,
   Copy,
+  ExternalLink,
   KeyRound,
   Play,
   Plus,
@@ -17,6 +18,8 @@ import { parseApiError } from '@/features/auth/api/auth.api'
 import { apiKeysApi } from '@/features/developer/api/api-keys.api'
 import type {
   ApiKeyItem,
+  PublicApiEndpointId,
+  PublicApiMethod,
   PublicApiTestResult,
 } from '@/features/developer/types/api-keys.types'
 
@@ -26,6 +29,87 @@ const ACTION =
   'inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-foreground/15 bg-foreground/5 px-2.5 py-1.5 text-xs font-medium hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-50'
 const PRIMARY =
   'inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-background hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50'
+
+interface EndpointDescriptor {
+  id: PublicApiEndpointId
+  method: PublicApiMethod
+  path: string
+  description: string
+  defaultBody?: string
+}
+
+const PUBLIC_ENDPOINTS: EndpointDescriptor[] = [
+  {
+    id: 'me',
+    method: 'GET',
+    path: '/me',
+    description: "Returns the API key owner's public profile.",
+  },
+  {
+    id: 'workspaces',
+    method: 'GET',
+    path: '/workspaces',
+    description: 'Lists paginated workspaces accessible to the key owner (?page=&limit=).',
+  },
+  {
+    id: 'listTasks',
+    method: 'GET',
+    path: '/tasks',
+    description: 'Lists tasks in a workspace (requires ?workspaceId= query parameter).',
+  },
+  {
+    id: 'createTask',
+    method: 'POST',
+    path: '/tasks',
+    description: 'Creates a task in a workspace (requires workspaceId and title).',
+    defaultBody: JSON.stringify(
+      {
+        workspaceId: '1',
+        title: 'API created task',
+        description: 'Created via Nexa Public API',
+        status: 'TODO',
+        priority: 'MEDIUM',
+      },
+      null,
+      2,
+    ),
+  },
+  {
+    id: 'getTask',
+    method: 'GET',
+    path: '/tasks/:taskId',
+    description: 'Fetches a single task by ID.',
+  },
+  {
+    id: 'updateTask',
+    method: 'PUT',
+    path: '/tasks/:taskId',
+    description: 'Updates a task by ID (requires optimistic-lock version).',
+    defaultBody: JSON.stringify(
+      {
+        title: 'Updated task title',
+        status: 'IN_PROGRESS',
+        priority: 'HIGH',
+        version: 1,
+      },
+      null,
+      2,
+    ),
+  },
+  {
+    id: 'deleteTask',
+    method: 'DELETE',
+    path: '/tasks/:taskId',
+    description: 'Deletes a task by ID (returns HTTP 204 No Content).',
+  },
+]
+
+const METHOD_BADGE: Record<PublicApiMethod, string> = {
+  GET: 'bg-emerald-500/15 text-emerald-400',
+  POST: 'bg-primary/15 text-primary',
+  PUT: 'bg-info/15 text-info',
+  DELETE: 'bg-danger/15 text-danger',
+}
 
 function formatDateTime(isoDate: string | null): string {
   if (!isoDate) return 'Never'
@@ -56,8 +140,14 @@ export default function DeveloperPage() {
   const [keyToRevoke, setKeyToRevoke] = useState<ApiKeyItem | null>(null)
   const [isRevoking, setIsRevoking] = useState(false)
 
-  // Live Public API tester state (GET /api/public/v1/me)
+  // Live Public API tester state (all 7 endpoints)
+  const [selectedEndpointId, setSelectedEndpointId] = useState<PublicApiEndpointId>('me')
   const [testApiKey, setTestApiKey] = useState('')
+  const [testWorkspaceId, setTestWorkspaceId] = useState('1')
+  const [testTaskId, setTestTaskId] = useState('1')
+  const [testPage, setTestPage] = useState('1')
+  const [testLimit, setTestLimit] = useState('20')
+  const [testBody, setTestBody] = useState('')
   const [isTesting, setIsTesting] = useState(false)
   const [testResult, setTestResult] = useState<PublicApiTestResult | null>(null)
   const [testError, setTestError] = useState<string | null>(null)
@@ -96,6 +186,16 @@ export default function DeveloperPage() {
   const activeKeys = keys.filter((k) => !k.revokedAt)
   const revokedKeys = keys.filter((k) => Boolean(k.revokedAt))
   const defaultRateLimit = activeKeys[0]?.rateLimitPerMin ?? keys[0]?.rateLimitPerMin ?? 60
+
+  const selectedEndpoint =
+    PUBLIC_ENDPOINTS.find((ep) => ep.id === selectedEndpointId) ?? PUBLIC_ENDPOINTS[0]
+
+  function handleSelectEndpoint(ep: EndpointDescriptor) {
+    setSelectedEndpointId(ep.id)
+    setTestBody(ep.defaultBody ?? '')
+    setTestError(null)
+    setTestResult(null)
+  }
 
   function triggerReload() {
     setReloadKey((prev) => prev + 1)
@@ -184,13 +284,59 @@ export default function DeveloperPage() {
     event.preventDefault()
     if (!testApiKey.trim() || isTesting) return
 
-    setIsTesting(true)
     setTestError(null)
     setTestResult(null)
+
+    let parsedBody: Record<string, unknown> | undefined
+    if (selectedEndpoint.id === 'createTask' || selectedEndpoint.id === 'updateTask') {
+      try {
+        const parsed: unknown = JSON.parse(testBody)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          setTestError('Request body must be a JSON object.')
+          return
+        }
+        parsedBody = parsed as Record<string, unknown>
+      } catch {
+        setTestError('Invalid JSON in request body.')
+        return
+      }
+    }
+
+    setIsTesting(true)
     try {
-      const res = await apiKeysApi.testPublicMe(testApiKey)
+      let res: PublicApiTestResult
+      switch (selectedEndpoint.id) {
+        case 'me':
+          res = await apiKeysApi.testPublicMe(testApiKey)
+          break
+        case 'workspaces': {
+          const page = Number(testPage)
+          const limit = Number(testLimit)
+          res = await apiKeysApi.publicGetWorkspaces(testApiKey, {
+            page: Number.isFinite(page) && page > 0 ? page : undefined,
+            limit: Number.isFinite(limit) && limit > 0 ? limit : undefined,
+          })
+          break
+        }
+        case 'listTasks':
+          res = await apiKeysApi.publicGetTasks(testApiKey, testWorkspaceId)
+          break
+        case 'createTask':
+          res = await apiKeysApi.publicCreateTask(testApiKey, parsedBody ?? {})
+          break
+        case 'getTask':
+          res = await apiKeysApi.publicGetTask(testApiKey, testTaskId)
+          break
+        case 'updateTask':
+          res = await apiKeysApi.publicUpdateTask(testApiKey, testTaskId, parsedBody ?? {})
+          break
+        case 'deleteTask':
+          res = await apiKeysApi.publicDeleteTask(testApiKey, testTaskId)
+          break
+      }
+
       setTestResult(res)
-      if (res.status === 200) {
+      if (res.status >= 200 && res.status < 300) {
         triggerReload()
       }
     } catch (err) {
@@ -199,6 +345,34 @@ export default function DeveloperPage() {
       setIsTesting(false)
     }
   }
+
+  function buildCurlExample(): string {
+    const origin = window.location.origin
+    const base = `${origin}/api/public/v1`
+    switch (selectedEndpoint.id) {
+      case 'me':
+        return `curl -H "X-API-Key: YOUR_API_KEY" ${base}/me`
+      case 'workspaces':
+        return `curl -H "X-API-Key: YOUR_API_KEY" "${base}/workspaces?page=${testPage || '1'}&limit=${testLimit || '20'}"`
+      case 'listTasks':
+        return `curl -H "X-API-Key: YOUR_API_KEY" "${base}/tasks?workspaceId=${testWorkspaceId || '1'}"`
+      case 'createTask':
+        return `curl -X POST -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" -d '${testBody.replace(/\s+/g, ' ').trim()}' ${base}/tasks`
+      case 'getTask':
+        return `curl -H "X-API-Key: YOUR_API_KEY" ${base}/tasks/${testTaskId || '1'}`
+      case 'updateTask':
+        return `curl -X PUT -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" -d '${testBody.replace(/\s+/g, ' ').trim()}' ${base}/tasks/${testTaskId || '1'}`
+      case 'deleteTask':
+        return `curl -X DELETE -H "X-API-Key: YOUR_API_KEY" ${base}/tasks/${testTaskId || '1'}`
+    }
+  }
+
+  const needsTaskId =
+    selectedEndpoint.id === 'getTask' ||
+    selectedEndpoint.id === 'updateTask' ||
+    selectedEndpoint.id === 'deleteTask'
+  const needsBody =
+    selectedEndpoint.id === 'createTask' || selectedEndpoint.id === 'updateTask'
 
   return (
     <AppShell
@@ -220,9 +394,26 @@ export default function DeveloperPage() {
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold">Developer</h1>
-            <p className="text-sm text-muted">Personal API keys and public API access</p>
+            <p className="text-sm text-muted">Personal API keys, public API tester, and OpenAPI docs</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/api/docs"
+              target="_blank"
+              rel="noreferrer"
+              className={`${ACTION} py-2`}
+            >
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+              Swagger UI
+            </a>
+            <a
+              href="/api/openapi.json"
+              target="_blank"
+              rel="noreferrer"
+              className={`${ACTION} py-2`}
+            >
+              OpenAPI JSON
+            </a>
             <button
               type="button"
               disabled={isLoading}
@@ -355,45 +546,178 @@ export default function DeveloperPage() {
           )}
         </section>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-          <section className={`${PANEL} space-y-4`}>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          {/* Public API Endpoints Catalog */}
+          <section className={`${PANEL} space-y-3`}>
             <div>
-              <h2 className="font-medium">Public API endpoint &amp; live tester</h2>
-              <p className="mt-1 text-xs text-muted">
-                Test your key directly against the authenticated public endpoint.
+              <h2 className="font-medium">Public API endpoints ({PUBLIC_ENDPOINTS.length})</h2>
+              <p className="mt-0.5 text-xs text-muted">
+                Select any endpoint to inspect and test it with your <code className="text-foreground">X-API-Key</code>.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 rounded-md border border-foreground/10 bg-foreground/5 px-3 py-2 text-sm">
-              <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-400">
-                GET
-              </span>
-              <code className="text-xs wrap-anywhere">/api/public/v1/me</code>
-              <span className="text-xs text-muted">— Returns the key owner&apos;s profile</span>
-            </div>
+            <ul className="grid gap-1.5" role="list">
+              {PUBLIC_ENDPOINTS.map((ep) => {
+                const isSelected = ep.id === selectedEndpoint.id
+                return (
+                  <li key={ep.id}>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => handleSelectEndpoint(ep)}
+                      className={`flex w-full cursor-pointer items-center gap-2.5 rounded-md border px-2.5 py-2 text-left text-sm transition ${
+                        isSelected
+                          ? 'border-primary/50 bg-primary/10'
+                          : 'border-foreground/10 bg-foreground/5 hover:bg-foreground/10'
+                      }`}
+                    >
+                      <span
+                        className={`w-14 shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-semibold ${METHOD_BADGE[ep.method]}`}
+                      >
+                        {ep.method}
+                      </span>
+                      <code className="min-w-0 flex-1 truncate text-xs">/api/public/v1{ep.path}</code>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
 
-            <form onSubmit={handleTestPublicApi} className="flex flex-wrap gap-2">
-              <input
-                type="password"
-                required
-                aria-label="X-API-Key header value"
-                placeholder="Paste your nexa_… API key to test"
-                value={testApiKey}
-                onChange={(event) => setTestApiKey(event.target.value)}
-                className={`${CONTROL} min-w-0 flex-1`}
-              />
-              <button
-                type="submit"
-                disabled={isTesting || !testApiKey.trim()}
-                className={PRIMARY}
+            <ul className="grid gap-1.5 border-t border-foreground/10 pt-3 text-xs text-muted" role="list">
+              <li>
+                Send your key in the <code className="text-foreground">X-API-Key</code> HTTP header.
+              </li>
+              <li>
+                Keys are shown once and stored as SHA-256 hashes. Rate limit: {defaultRateLimit}{' '}
+                req/min (HTTP 429 on excess).
+              </li>
+              <li>Revoked keys and inactive accounts are rejected immediately.</li>
+            </ul>
+          </section>
+
+          {/* Interactive Public API Tester */}
+          <section className={`${PANEL} space-y-4`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${METHOD_BADGE[selectedEndpoint.method]}`}
+                >
+                  {selectedEndpoint.method}
+                </span>
+                <code className="text-sm font-medium">/api/public/v1{selectedEndpoint.path}</code>
+              </div>
+              <a
+                href="/api/docs"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
               >
-                <Play className="size-3.5" aria-hidden="true" />
-                {isTesting ? 'Testing…' : 'Test endpoint'}
-              </button>
+                Full Swagger docs
+                <ExternalLink className="size-3" aria-hidden="true" />
+              </a>
+            </div>
+            <p className="text-xs text-muted">{selectedEndpoint.description}</p>
+
+            <form onSubmit={handleTestPublicApi} className="grid gap-3">
+              <label className="grid gap-1 text-xs text-muted">
+                X-API-Key
+                <input
+                  type="password"
+                  required
+                  aria-label="X-API-Key header value"
+                  placeholder="Paste your nexa_… API key"
+                  value={testApiKey}
+                  onChange={(event) => setTestApiKey(event.target.value)}
+                  className={`${CONTROL} text-foreground`}
+                />
+              </label>
+
+              {selectedEndpoint.id === 'workspaces' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="grid gap-1 text-xs text-muted">
+                    page
+                    <input
+                      type="number"
+                      min={1}
+                      value={testPage}
+                      onChange={(event) => setTestPage(event.target.value)}
+                      className={`${CONTROL} text-foreground`}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs text-muted">
+                    limit
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={testLimit}
+                      onChange={(event) => setTestLimit(event.target.value)}
+                      className={`${CONTROL} text-foreground`}
+                    />
+                  </label>
+                </div>
+              )}
+
+              {selectedEndpoint.id === 'listTasks' && (
+                <label className="grid gap-1 text-xs text-muted">
+                  workspaceId (query parameter)
+                  <input
+                    type="text"
+                    required
+                    pattern="[1-9][0-9]*"
+                    value={testWorkspaceId}
+                    onChange={(event) => setTestWorkspaceId(event.target.value)}
+                    placeholder="e.g. 1"
+                    className={`${CONTROL} text-foreground`}
+                  />
+                </label>
+              )}
+
+              {needsTaskId && (
+                <label className="grid gap-1 text-xs text-muted">
+                  taskId (path parameter)
+                  <input
+                    type="text"
+                    required
+                    pattern="[1-9][0-9]*"
+                    value={testTaskId}
+                    onChange={(event) => setTestTaskId(event.target.value)}
+                    placeholder="e.g. 1"
+                    className={`${CONTROL} text-foreground`}
+                  />
+                </label>
+              )}
+
+              {needsBody && (
+                <label className="grid gap-1 text-xs text-muted">
+                  JSON Request Body
+                  <textarea
+                    rows={6}
+                    required
+                    value={testBody}
+                    onChange={(event) => setTestBody(event.target.value)}
+                    className={`${CONTROL} font-mono text-xs text-foreground`}
+                  />
+                </label>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isTesting || !testApiKey.trim()}
+                  className={PRIMARY}
+                >
+                  <Play className="size-3.5" aria-hidden="true" />
+                  {isTesting ? 'Sending…' : `Send ${selectedEndpoint.method}`}
+                </button>
+              </div>
             </form>
 
             {testError && (
-              <p className="rounded-md border border-danger/40 bg-danger/10 p-2.5 text-xs text-danger" role="alert">
+              <p
+                className="rounded-md border border-danger/40 bg-danger/10 p-2.5 text-xs text-danger"
+                role="alert"
+              >
                 {testError}
               </p>
             )}
@@ -401,15 +725,20 @@ export default function DeveloperPage() {
             {testResult && (
               <div className="space-y-2 rounded-md border border-foreground/15 bg-background/60 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-semibold ${
-                      testResult.status >= 200 && testResult.status < 300
-                        ? 'bg-success/15 text-success'
-                        : 'bg-danger/15 text-danger'
-                    }`}
-                  >
-                    HTTP {testResult.status}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-full px-2 py-0.5 font-semibold ${
+                        testResult.status >= 200 && testResult.status < 300
+                          ? 'bg-success/15 text-success'
+                          : 'bg-danger/15 text-danger'
+                      }`}
+                    >
+                      HTTP {testResult.status}
+                    </span>
+                    <code className="text-[11px] text-muted">
+                      {testResult.method} {testResult.url}
+                    </code>
+                  </div>
                   {testResult.rateLimit && (
                     <span className="text-muted">
                       Rate limit: {testResult.rateLimitRemaining ?? '—'} / {testResult.rateLimit}{' '}
@@ -417,35 +746,20 @@ export default function DeveloperPage() {
                     </span>
                   )}
                 </div>
-                <pre className="max-h-48 overflow-auto text-xs text-foreground">
-                  {JSON.stringify(testResult.data, null, 2)}
+                <pre className="max-h-56 overflow-auto text-xs text-foreground">
+                  {testResult.status === 204
+                    ? '204 No Content (deleted successfully)'
+                    : JSON.stringify(testResult.data, null, 2)}
                 </pre>
               </div>
             )}
-          </section>
 
-          <section className={`${PANEL} space-y-3`}>
-            <h2 className="font-medium">API authentication rules</h2>
-            <ul className="grid gap-2.5 text-sm text-muted" role="list">
-              <li>
-                Send your key in the <code className="text-foreground">X-API-Key</code> HTTP header.
-              </li>
-              <li>
-                The full <code className="text-foreground">nexa_…</code> key is shown once on
-                creation and stored on the server as a SHA-256 hash.
-              </li>
-              <li>
-                Rate limits apply per key ({defaultRateLimit} requests/min). Excess requests return
-                HTTP <code className="text-foreground">429</code>.
-              </li>
-              <li>Revoked keys and inactive user accounts are rejected immediately.</li>
-            </ul>
             <div className="rounded-md border border-foreground/10 bg-background/60 p-2.5">
               <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted">
                 Example cURL
               </p>
               <code className="block text-xs wrap-anywhere text-foreground">
-                curl -H &quot;X-API-Key: YOUR_API_KEY&quot; {window.location.origin}/api/public/v1/me
+                {buildCurlExample()}
               </code>
             </div>
           </section>
