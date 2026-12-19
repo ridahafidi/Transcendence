@@ -5,12 +5,15 @@ import router from './router'
 import './index.css'
 import { AuthProvider } from '@/features/auth/context/AuthContext';
 import { SocketProvider } from '@/features/realtime/context/SocketContext'
+import { NotificationsProvider } from '@/features/notifications/context/NotificationsContext'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
       <SocketProvider>
-        <RouterProvider router={router} />
+        <NotificationsProvider>
+          <RouterProvider router={router} />
+        </NotificationsProvider>
       </SocketProvider>
     </AuthProvider>
   </StrictMode>,
