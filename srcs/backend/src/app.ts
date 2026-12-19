@@ -19,6 +19,7 @@ import swaggerUi from 'swagger-ui-express';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fileRoutes from '@/modules/files/routes/file.routes';
+import dashboardRoutes from '@/modules/dashboard/routes/dashboard.route';
 
 const app: Express = express();
 
@@ -63,6 +64,8 @@ app.use('/api/v1/files', fileRoutes);
 app.use('/api/v1/conversations', directChatRoutes);
 
 app.use('/api/v1/notifications', notificationRoutes);
+
+app.use('/api/v1/dashboard', dashboardRoutes);
 
 app.get('/health', (_req: Request, res: Response) => {
     res.status(200).json({
