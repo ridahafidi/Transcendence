@@ -1,7 +1,7 @@
 
 FROM alpine:3.24
 
-RUN apk add --no-cache postgresql
+RUN apk update &&  apk add --no-cache postgresql postgresql-pgvector
 
 COPY init-db.sh /usr/local/bin/init-db.sh
 
