@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Input } from '@/components';
-import { registerSchema } from '@repo/shared';
+import { registerSchema } from '@repo/contracts';
 import { useAuth } from '../context/useAuth';
 import { authApi, parseApiError } from '../api/auth.api';
 

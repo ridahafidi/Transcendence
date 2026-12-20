@@ -1,54 +1,81 @@
+name: nexa
+
 services:
   nginx:
-    image: nginx:stable-alpine3.24-slim
-    ports: [ "8080:80" ]
-    volumes: [ "./srcs/nginx/default.conf:/etc/nginx/conf.d/default.conf" ]
+    build:
+      context: ./srcs
+      dockerfile: nginx/Dockerfile
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - nginx_certs:/etc/nginx/certs
     depends_on:
       - backend
-
-  frontend:
-    build:
-      context: srcs/
-      dockerfile: frontend/Dockerfile
-    volumes:
-      - ./srcs/frontend:/app
-      - ./srcs/shared:/app/shared
-      - /app/node_modules
+        # condition: service_healthy
+    networks: [edge]
+    restart: unless-stopped
 
   backend:
     build:
-      context: srcs/
+      context: ./srcs
       dockerfile: backend/Dockerfile
-    volumes:
-      - ./srcs/backend:/app
-      - ./srcs/shared:/app/shared
-      - /app/node_modules
     env_file: .env
+    secrets:
+      - jwt_private_key
+      - jwt_public_key
+    volumes:
+      - backend_uploads:/app/backend/uploads/avatars
     depends_on:
-      - db
-    environment:
-      - ASSISTANT_INTERNAL_URL=http://assistant:3000
-      - ALLOWED_ORIGINS=https://localhost,https://assistant
-
-  db:
-    build: srcs/db
-    env_file: .env
-    volumes:
-      - db_data:/var/lib/postgresql/data
-
+      db:
+        condition: service_healthy
+    # healthcheck:
+    #   test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null || exit 1"]
+    #   interval: 10s
+    #   timeout: 5s
+    #   retries: 12
+    #   start_period: 40s
+    networks: [edge, app, data]
+    restart: unless-stopped
 
   assistant:
-    build: srcs/assistant
+    build:
+      context: ./srcs
+      dockerfile: assistant/Dockerfile
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [app, data]
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:pg19-trixie
     env_file: .env
     volumes:
-      - ./srcs/assistant:/app
-    ports:
-      - "3000:3000"
-    environment:
-      - EMBED_DIM=768
-      - EMBEDDING_MODEL=gemini-embedding-2
-      - GENERATION_MODEL=gemini-3.5-flash-lite
-      - EXPRESS_INTERNAL_URL=http://backend:3000
+      - db_data:/var/lib/postgresql
+    command: ["postgres", "-c", "log_min_duration_statement=500", "-c", "log_connections=on"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [data]
+    restart: unless-stopped
+
+networks:
+  edge:
+  app:
+  data:
+    internal: true
 
 volumes:
   db_data:
+  nginx_certs:
+  backend_uploads:
+
+secrets:
+  jwt_private_key:
+    file: ./secrets/jwt-private.pem
+  jwt_public_key:
+    file: ./secrets/jwt-public.pem

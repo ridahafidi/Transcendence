@@ -4,7 +4,7 @@ import { refreshAccessToken, logout } from '@/modules/auth/controllers/session.c
 import { register } from '@/modules/auth/controllers/registration.controller';
 import { login } from '@/modules/auth/controllers/login.controller';
 import { validateRequest } from '@/modules/auth/middlewares/validate-request';
-import { registerSchema, loginSchema } from '@repo/shared';
+import { registerSchema, loginSchema } from '@repo/contracts';
 
 const router = Router();
 

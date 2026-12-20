@@ -1,17 +1,12 @@
 import * as taskRepository from "@/modules/task/repositories/task.repository";
 import * as membersRepository from "@/modules/workspace/repositories/members.repository";
-import {
-  ForbiddenError,
-  ConflictError,
-  BadRequestError,
-  NotFoundError,
-} from "@/errors/http-errors";
-import type { CreateTaskInput, UpdateTaskInput } from "@repo/shared";
 import { pool } from "@/config/database";
 import { createTaskAssignmentNotifications } from "@/modules/notifications/utils/notification.utils";
 import type { Notification } from "@/modules/notifications/types/notification.types";
 import { emitNewNotification } from "@/realtime/emitters/notification.emitter";
 import { invalidateWorkspaceDashboard } from "@/realtime/emitters/dashboard.emitter";
+import { ForbiddenError, ConflictError, BadRequestError, NotFoundError } from "@/errors/http-errors";
+import type { CreateTaskInput, UpdateTaskInput} from "@repo/contracts";
 
 export async function getTasks(workspaceId: string, requesterId: string) {
   const role = await membersRepository.getMemberRole(workspaceId, requesterId);

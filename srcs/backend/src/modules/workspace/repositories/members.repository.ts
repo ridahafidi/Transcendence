@@ -1,6 +1,6 @@
 import { pool } from "@/config/database";
 import type { PoolClient } from "pg";
-import type { AddMemberInput, UpdateMemberRoleInput } from "@repo/shared";
+import type { AddMemberInput, UpdateMemberRoleInput } from "@repo/contracts";
 
 export interface WorkspaceMember {
   id: string;

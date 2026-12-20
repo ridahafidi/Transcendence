@@ -16,6 +16,10 @@ import {
 } from "./handlers/presence.handler";
 
 import {
+  registerAssistantHandlers,
+} from "./handlers/assistant.handler";
+
+import {
   emitPresenceUpdate,
 } from "./emitters/presence.emitter";
 
@@ -24,6 +28,8 @@ import { isUserOnline } from "./utils/presence";
 import { invalidatePresenceDashboard } from "./emitters/dashboard.emitter";
 
 let io: AppSocketServer | undefined;
+
+const TOKEN_REFRESH_MARGIN_MS = 60_000;
 
 export function initializeSocket(
   httpServer: HTTPServer,
@@ -73,6 +79,7 @@ export function initializeSocket(
 
     registerWorkspaceHandlers(socket);
     registerPresenceHandlers(server, socket);
+    registerAssistantHandlers(socket);
 
     // 4. Broadcast only the offline -> online transition.
 
@@ -89,7 +96,7 @@ export function initializeSocket(
 
     const expirationTimer = setTimeout(
       () => socket.disconnect(true),
-      Math.max(0, expiresAt - Date.now()),
+      Math.max(0, expiresAt - TOKEN_REFRESH_MARGIN_MS - Date.now()),
     );
 
     // 6. Handle disconnection.

@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import * as taskService from "@/modules/task/services/task.service";
 import { BadRequestError } from "@/errors/http-errors";
-import { workspaceIdSchema, createTaskSchema, taskParamsSchema, updateTaskSchema } from "@repo/shared";
+import { workspaceIdSchema, createTaskSchema, taskParamsSchema, updateTaskSchema } from "@repo/contracts";
 
 export async function getTasks(req: Request, res: Response) {
   const validation = workspaceIdSchema.safeParse(req.params);

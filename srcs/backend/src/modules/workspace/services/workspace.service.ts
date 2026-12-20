@@ -6,7 +6,7 @@ import {
   invalidateUsersDashboards,
   invalidateWorkspaceDashboard,
 } from "@/realtime/emitters/dashboard.emitter";
-import * as dashboardRepository  from "@/modules/dashboard/repositories/dashboard.repository";
+import * as dashboardRepository from "@/modules/dashboard/repositories/dashboard.repository";
 
 export async function getWorkspacesByUserId(
   userId: string,

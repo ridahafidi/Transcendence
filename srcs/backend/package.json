@@ -10,11 +10,11 @@
     "dev": "tsx watch src/server.ts",
     "check": "tsc --noEmit",
     "migrate": "tsx src/db/migrate.ts",
-    "start:docker": "npm run migrate && npm run dev",
+    "start:docker": "npm run migrate && tsx src/server.ts",
     "seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
-    "@repo/shared": "file:shared",
+    "@repo/contracts": "file:contracts",
     "argon2": "^0.45.2",
     "cookie": "^2.0.2",
     "cookie-parser": "^1.4.7",

@@ -2,16 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { useMatch } from 'react-router'
 import { Bot, MessageCircle, Send, X } from 'lucide-react'
-import { socket } from '@/lib/socket'
+import { useSocket } from '@/features/realtime/context/useSocket'
+import type { AssistantErrorPayload, AssistantReplyPayload } from '@/lib/socket.types'
 
 type Message = {
   id: string
   role: 'user' | 'assistant' | 'error'
   text: string
 }
-
-type ReplyEvent = { id: string; text: string }
-type ErrorEvent = { id: string | null; message: string }
 
 const MESSAGE_STYLES: Record<Message['role'], string> = {
   user: 'ml-auto rounded-tr-sm bg-primary text-background',
@@ -24,7 +22,7 @@ export default function ChatAssistant() {
   const [draft, setDraft] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
   const [isWaiting, setIsWaiting] = useState(false)
-  const [isConnected, setIsConnected] = useState(socket.connected)
+  const { socket, isConnected } = useSocket()
   const pendingIdRef = useRef<string | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
 
@@ -40,47 +38,36 @@ export default function ChatAssistant() {
       setIsWaiting(false)
     }
 
-    function onConnect() {
-      setIsConnected(true)
-    }
 
     function onDisconnect() {
-      setIsConnected(false)
       if (pendingIdRef.current) {
         finishPending()
         addMessage('error', 'Connection lost. Please send your message again.')
       }
     }
 
-    function onReply({ id, text }: ReplyEvent) {
+    function onReply({ id, text }: AssistantReplyPayload) {
       if (id !== pendingIdRef.current) return
       finishPending()
       addMessage('assistant', text)
     }
 
-    function onError({ id, message }: ErrorEvent) {
+    function onError({ id, message }: AssistantErrorPayload) {
       if (id !== null && id !== pendingIdRef.current) return
       finishPending()
       addMessage('error', message)
     }
 
-    socket.on('connect', onConnect)
     socket.on('disconnect', onDisconnect)
     socket.on('assistant:reply', onReply)
     socket.on('assistant:error', onError)
 
     return () => {
-      socket.off('connect', onConnect)
       socket.off('disconnect', onDisconnect)
       socket.off('assistant:reply', onReply)
       socket.off('assistant:error', onError)
-      socket.disconnect()
     }
-  }, [])
-
-  useEffect(() => {
-    if (isOpen && !socket.active) socket.connect()
-  }, [isOpen])
+  }, [socket])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' })
@@ -103,7 +90,6 @@ export default function ChatAssistant() {
     send()
   }
 
-  // Enter sends, Shift+Enter adds a new line (and never send while an IME composition is open).
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()

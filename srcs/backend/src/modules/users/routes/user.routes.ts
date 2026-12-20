@@ -10,7 +10,7 @@ import {
     profileUpdateSchema,
     emailUpdateSchema,
     passwordUpdateSchema
-} from '@repo/shared';
+} from '@repo/contracts';
 import {
     uploadAvatar,
     getAvatar,
