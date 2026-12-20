@@ -11,9 +11,9 @@ import {
     extensionToMIMETypeMap,
     fileMetadataValidationSchema,
     previewableMIMETypes,
-} from '@repo/shared';
+} from '@repo/contracts';
 
-import type { SupportedMIMEType } from '@repo/shared';
+import type { SupportedMIMEType } from '@repo/contracts';
 
 const fileBufferSchema = z.instanceof(Buffer)
     .refine(

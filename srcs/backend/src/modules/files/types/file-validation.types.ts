@@ -1,7 +1,7 @@
 import type {
     SupportedExtension,
     SupportedMIMEType,
-} from '@repo/shared';
+} from '@repo/contracts';
 
 export interface InputFileValidation {
     originalFileName: string;

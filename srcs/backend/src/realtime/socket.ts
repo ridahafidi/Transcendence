@@ -52,11 +52,10 @@ export function initializeSocket(
         credentials: true,
       },
 
-      allowRequest: (req, callback) =>
-        callback(
-          null,
-          req.headers.origin === allowedOrigin,
-        ),
+      allowRequest: (req, callback) => {
+        const { origin } = req.headers;
+        callback(null, origin === undefined || origin === allowedOrigin);
+      },
     },
   );
 

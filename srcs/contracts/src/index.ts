@@ -19,6 +19,7 @@ export * from "./common/pagination.schema";
 // Workspaces
 export * from "./workspaces/workspace.schema";
 export * from "./workspaces/members.schema";
+export * from "./workspaces/file-upload.schema";
 
 // Tasks
 export * from "./tasks/task.schema";
