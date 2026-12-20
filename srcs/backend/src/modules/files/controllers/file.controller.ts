@@ -5,6 +5,7 @@ import {
     deleteAvatar as deleteAvatarService
 } from '@/modules/files/services/file.service';
 import { deleteAvatarFile } from '@/modules/files/services/local-storage.service';
+import { getUserProfile } from '@/modules/users/services/user.service';
 
 export async function uploadAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
@@ -36,6 +37,37 @@ export async function uploadAvatar(req: Request, res: Response, next: NextFuncti
 export async function getAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
         const avatar = await getAvatarService(req.user!.id);
+
+        if (!avatar) {
+            res.status(404).json({ message: 'Avatar not found.' });
+            return;
+        }
+
+        res.setHeader('Content-Type', avatar.contentType);
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.status(200).send(avatar.buffer);
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function getUserAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+        const username = req.params.username;
+
+        if (typeof username !== 'string') {
+            res.status(400).json({ message: 'A single username is required.' });
+            return;
+        }
+
+        const user = await getUserProfile(username);
+
+        if (!user) {
+            res.status(404).json({ message: 'User not found.' });
+            return;
+        }
+
+        const avatar = await getAvatarService(user.id);
 
         if (!avatar) {
             res.status(404).json({ message: 'Avatar not found.' });
