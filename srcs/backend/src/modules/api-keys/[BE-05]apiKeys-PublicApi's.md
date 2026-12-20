@@ -169,6 +169,7 @@ Every request must include the API key in the `x-api-key` HTTP header.
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/api/public/v1/me` | Retrieve the profile associated with the API key |
+| GET | `/api/public/v1/workspaces` | List the API key owner's workspaces |
 
 ### 2.1 Get the API key owner's profile
 
@@ -205,6 +206,34 @@ The public response deliberately excludes private account information such as:
 - Avatar file ID
 
 Only the fields explicitly selected by the public controller are returned.
+
+### 2.2 List the API key owner's workspaces
+
+```http
+GET /api/public/v1/workspaces?page=1&limit=8&filter=with_tasks&sort=recent
+x-api-key: nexa_<your-api-key>
+```
+
+The endpoint returns the API key owner's workspaces using the same paginated
+response shape as `GET /api/v1/workspaces`. Supported query parameters:
+
+| Parameter | Default | Accepted values |
+|---|---|---|
+| `page` | `1` | Integer greater than or equal to 1 |
+| `limit` | `8` | Integer from 1 to 50 |
+| `filter` | `all` | `all`, `with_tasks`, `without_tasks` |
+| `sort` | `recent` | `recent`, `name`, `tasks` |
+
+`with_tasks` and `without_tasks` filter by whether a workspace has any tasks.
+`recent` sorts by creation time descending, `name` sorts alphabetically
+case-insensitively, and `tasks` sorts by task count descending. Invalid query
+parameters return HTTP `400` with:
+
+```json
+{
+  "message": "Invalid workspace query parameters."
+}
+```
 
 ---
 

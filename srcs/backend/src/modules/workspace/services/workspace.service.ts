@@ -1,5 +1,5 @@
 import * as workspaceRepository from "@/modules/workspace/repositories/workspace.repository";
-import type { UpdateWorkspaceInput } from "@repo/shared";
+import type { UpdateWorkspaceInput, WorkspaceQuery } from "@repo/shared";
 import { NotFoundError } from "@/errors/http-errors";
 import { revokeDeletedWorkspace } from "@/realtime/emitters/workspace.emitter";
 import {
@@ -10,13 +10,11 @@ import * as dashboardRepository  from "@/modules/dashboard/repositories/dashboar
 
 export async function getWorkspacesByUserId(
   userId: string,
-  page: number,
-  limit: number,
+  query: WorkspaceQuery,
 ) {
   const workspaces = await workspaceRepository.getWorkspacesByUserId(
     userId,
-    page,
-    limit,
+    query,
   );
 
   return workspaces;
