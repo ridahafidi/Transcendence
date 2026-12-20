@@ -23,7 +23,8 @@ export async function getMe(req: Request, res: Response): Promise<void> {
             badgeColor: user.badge_color,
             bio: user.bio,
             avatarFileId: user.avatar_file_id,
-            isActive: user.is_active
+            isActive: user.is_active,
+            hasPassword: user.password_hash !== null
         });
     } catch (error) {
         console.error('Get current user error:', error);

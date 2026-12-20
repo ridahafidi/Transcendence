@@ -19,6 +19,7 @@ export interface UserProfile {
     badge_color: string;
     bio: string | null;
     avatar_file_id: string | null;
+    password_hash: string | null;
 }
 
 export interface PublicUserProfile {
@@ -95,7 +96,8 @@ export async function findUserById(id: string): Promise<UserProfile | null> {
             is_active,
             badge_color,
             bio,
-            avatar_file_id
+            avatar_file_id,
+            password_hash
          FROM users
          WHERE id = $1
          LIMIT 1`,
