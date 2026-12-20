@@ -55,6 +55,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           : current,
       )
     } catch {
+      // Keep the last known unread count if the refresh request fails
     }
   }, [userId])
 
