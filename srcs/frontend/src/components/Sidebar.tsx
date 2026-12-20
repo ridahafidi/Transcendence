@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
-  BarChart3,
   Briefcase,
   CodeXml,
   File,
@@ -29,7 +28,6 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Messages', href: '/messages', icon: MessageCircle },
   { label: 'Friends', href: '/friends', icon: Users },
   { label: 'Files', href: '/files', icon: File },
-  { label: 'Analytics', href: '/analytics', icon: BarChart3 },
   { label: 'Developer', href: '/developer', icon: CodeXml },
   { label: 'Admin', href: '/admin/users', icon: ShieldCheck },
   { label: 'Settings', href: '/settings', icon: Settings },

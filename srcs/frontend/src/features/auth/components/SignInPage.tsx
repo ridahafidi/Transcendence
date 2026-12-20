@@ -81,7 +81,6 @@ export function SignInPage() {
                         accent-primary" />
                         keep me signed in
                     </label>
-                    <a href="#" className="whitespace-nowrap text-primary hover:underline">Forgot your password?</a>
                 </div>
             </form>
 

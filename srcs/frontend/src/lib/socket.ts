@@ -1,7 +1,11 @@
 import { io } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { refreshSession } from '@/lib/api';
+import type { ClientToServerEvents, ServerToClientEvents } from './socket.types';
 
-export const socket = io({ autoConnect: false });
+export type AppClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+
+export const socket: AppClientSocket = io({ autoConnect: false });
 const MAX_CONSECUTIVE_RENEWALS = 3;
 let renewals = 0;
 let renewing = false;
@@ -13,6 +17,7 @@ async function renewSessionAndReconnect(): Promise<void> {
         await refreshSession();
         socket.connect();
     } catch {
+        // Leave the socket disconnected if session refresh fails.
     } finally {
         renewing = false;
     }
