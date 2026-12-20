@@ -16,7 +16,7 @@ import {
 import { prepareAvatar } from '../features/settings/prepare-avatar'
 import { profileInitials } from '../features/settings/profile-preview'
 
-const TABS = ['Profile', 'Security', 'Linked accounts', 'Notifications'] as const
+const TABS = ['Profile', 'Security'] as const
 const PANEL = 'rounded-lg border border-foreground/10 bg-surface p-4 sm:p-5'
 const INPUT = 'w-full rounded-md border border-foreground/10 bg-foreground/5 px-3 py-2 text-sm'
 const SECONDARY = 'cursor-pointer rounded-md border border-foreground/10 bg-foreground/5 px-4 py-2 text-sm hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-50'
@@ -342,21 +342,6 @@ function ProfileSettingsForm({ onGoToSecurity }: { onGoToSecurity: () => void })
   )
 }
 
-function LinkedAccounts() {
-  return (
-    <Card>
-      <h2 className="font-medium">42 linked account</h2>
-      <div className="mt-3 flex items-center gap-3">
-        <span className="grid size-9 place-items-center rounded-full bg-info text-sm text-background" aria-hidden="true">42</span>
-        <div>
-          <p className="text-sm">42 Network</p>
-          <p className="text-xs text-muted">Account linking is not implemented on the backend.</p>
-        </div>
-      </div>
-    </Card>
-  )
-}
-
 function SecuritySettings() {
   const { user, refreshUser } = useAuth()
 
@@ -569,15 +554,6 @@ function SecuritySettings() {
   )
 }
 
-function NotificationSettings() {
-  return (
-    <section className={PANEL}>
-      <h2 className="font-medium">Notifications</h2>
-      <p className="mt-1 text-sm text-muted">Notification preferences will be available when notification endpoints are added.</p>
-    </section>
-  )
-}
-
 export default function SettingsPage() {
   const [tab, setTab] = useState<typeof TABS[number]>('Profile')
 
@@ -595,8 +571,6 @@ export default function SettingsPage() {
         <Tabs label="Settings views" options={TABS} value={tab} onChange={setTab} />
         {tab === 'Profile' && <ProfileSettingsForm onGoToSecurity={() => setTab('Security')} />}
         {tab === 'Security' && <SecuritySettings />}
-        {tab === 'Linked accounts' && <LinkedAccounts />}
-        {tab === 'Notifications' && <NotificationSettings />}
         <nav aria-label="Legal" className="flex gap-3 text-xs text-muted">
           <a href="/privacy" className="hover:underline">Privacy Policy</a>
           <a href="/terms" className="hover:underline">Terms of Service</a>
