@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { paginationSchema } from "../src/pagination.schema";
+import { paginationSchema } from "../common/pagination.schema";
 
 export const workspaceSchema = z.object({
   name: z

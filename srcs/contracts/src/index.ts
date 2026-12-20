@@ -31,6 +31,9 @@ export * from "./chat/workspace-chat.schema";
 // Notifications
 export * from "./notifications/notification.schema";
 
+// Dashboard
+export * from "./dashboard/dashboard.schema"
+
 export {
     MAX_FILE_SIZE,
     supportedExtensionSchema,

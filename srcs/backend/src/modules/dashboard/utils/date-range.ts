@@ -1,4 +1,4 @@
-import type { DashboardQuery } from "@repo/shared";
+import type { DashboardQuery } from "@repo/contracts";
 
 import type { DashboardDateRange } from "@/modules/dashboard/types/dashboard.types";
 

@@ -1,5 +1,5 @@
 import * as workspaceRepository from "@/modules/workspace/repositories/workspace.repository";
-import type { UpdateWorkspaceInput, WorkspaceQuery } from "@repo/shared";
+import type { UpdateWorkspaceInput, WorkspaceQuery } from "@repo/contracts";
 import { NotFoundError } from "@/errors/http-errors";
 import { revokeDeletedWorkspace } from "@/realtime/emitters/workspace.emitter";
 import {

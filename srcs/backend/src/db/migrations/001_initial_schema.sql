@@ -6,7 +6,7 @@ CREATE TABLE users (
     display_name VARCHAR(100),
     avatar_file_id BIGINT,
     bio VARCHAR(250),
-    global_role VARCHAR(50) NOT NULL DEFAULT 'GUEST'
+    global_role VARCHAR(50) NOT NULL DEFAULT 'USER'
         CHECK (global_role IN ('ADMIN', 'USER')),
     last_seen_at TIMESTAMPTZ,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -38,7 +38,7 @@ CREATE TABLE workspace_members (
     workspace_id BIGINT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     role VARCHAR(50) NOT NULL DEFAULT 'MEMBER'
-        CHECK (role IN ('OWNER', 'MODERATOR','MEMBER')),
+        CHECK (role IN ('OWNER', 'MEMBER')),
     joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (workspace_id, user_id)
 );

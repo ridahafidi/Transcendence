@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { dashboardQuerySchema } from "@repo/shared";
-import { BadRequestError, UnauthorizedError } from "@/errors/http-errors";
+import { dashboardQuerySchema } from "@repo/contracts";
+import { BadRequestError } from "@/errors/http-errors";
 import * as dashboardService from "@/modules/dashboard/services/dashboard.service";
 import { dashboardToCsv } from
   "@/modules/dashboard/utils/dashboard-csv";

@@ -1,7 +1,7 @@
 import { pool } from "@/config/database";
 import { AppError } from "@/errors/app-error";
 import { ForbiddenError } from "@/errors/http-errors";
-import type { UpdateWorkspaceInput, WorkspaceQuery } from "@repo/shared";
+import type { UpdateWorkspaceInput, WorkspaceQuery } from "@repo/contracts";
 import type { PoolClient } from "pg";
 
 const filterConditions: Record<WorkspaceQuery["filter"], string> = {
