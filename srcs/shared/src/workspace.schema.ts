@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paginationSchema } from "../src/pagination.schema";
 
 export const workspaceSchema = z.object({
   name: z
@@ -29,5 +30,11 @@ export const updateWorkspaceSchema = workspaceSchema
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field must be provided",
   });
+export const workspaceQuerySchema = paginationSchema.extend({
+  filter: z.enum(["all", "with_tasks", "without_tasks"]).default("all"),
 
+  sort: z.enum(["name", "tasks", "recent"]).default("recent"),
+});
+
+export type WorkspaceQuery = z.infer<typeof workspaceQuerySchema>;
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>;

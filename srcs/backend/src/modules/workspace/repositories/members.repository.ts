@@ -165,6 +165,72 @@ export async function updateMemberRole(
   return result.rows[0] ?? null;
 }
 
+export async function transferOwnership(
+  workspaceId: string,
+  requesterId: string,
+  targetUserId: string,
+  client: PoolClient,
+): Promise<{ userId: string; role: WorkspaceMember["role"] }[] | null> {
+  await client.query(
+    `
+    SELECT id
+    FROM workspaces
+    WHERE id = $1
+    FOR UPDATE
+    `,
+    [workspaceId],
+  );
+
+  const result = await client.query<{
+    userId: string;
+    role: WorkspaceMember["role"];
+  }>(
+    `
+    UPDATE workspace_members AS member
+    SET role = CASE
+      WHEN member.user_id = $3 THEN 'OWNER'
+      ELSE 'MODERATOR'
+    END
+    WHERE member.workspace_id = $1
+      AND member.user_id IN ($2, $3)
+      AND $2 <> $3
+      AND (
+        (member.user_id = $2 AND member.role = 'OWNER')
+        OR (
+          member.user_id = $3
+          AND member.role IN ('MEMBER', 'MODERATOR')
+        )
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM workspace_members AS other_owner
+        WHERE other_owner.workspace_id = member.workspace_id
+          AND other_owner.role = 'OWNER'
+          AND other_owner.user_id <> $2
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM workspace_members AS requester
+        WHERE requester.workspace_id = $1
+          AND requester.user_id = $2
+          AND requester.role = 'OWNER'
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM users AS target_user
+        WHERE target_user.id = $3
+          AND target_user.is_active = TRUE
+      )
+    RETURNING
+      member.user_id::TEXT AS "userId",
+      member.role
+    `,
+    [workspaceId, requesterId, targetUserId],
+  );
+
+  return result.rows.length === 2 ? result.rows : null;
+}
+
 export async function removeMember(
   workspaceId: string,
   requesterId: string,

@@ -2,29 +2,26 @@ import type { Request, Response } from "express";
 import * as workspaceService from "@/modules/workspace/services/workspace.service";
 import { BadRequestError } from "@/errors/http-errors";
 import {
-  paginationSchema,
   workspaceSchema,
   workspaceIdSchema,
   updateWorkspaceSchema,
+  workspaceQuerySchema
 } from "@repo/shared";
 
 export async function getWorkspaces(req: Request, res: Response) {
-  const userId = req.user!.id;
-  const validation = paginationSchema.safeParse(req.query);
-  
+
+  const validation = workspaceQuerySchema.safeParse(req.query);
+
   if (!validation.success) {
     throw new BadRequestError(
-      "Invalid pagination parameters", // TODO:replace with zod data
-      "INVALID_PAGINATION",
+      "Invalid workspace query parameters",
+      "INVALID_WORKSPACE_QUERY",
     );
   }
 
-  const { page, limit } = validation.data;
-
   const result = await workspaceService.getWorkspacesByUserId(
-    userId,
-    page,
-    limit,
+    req.user!.id,
+    validation.data,
   );
 
   res.status(200).json({ data: result });
@@ -35,7 +32,7 @@ export async function createWorkspace(req: Request, res: Response) {
 
   if (!validation.success) {
     throw new BadRequestError(
-      "Invalid workspace information", // TODO:replace with zod data
+      "Invalid workspace information",
       "INVALID_WORKSPACE_INFO",
     );
   }

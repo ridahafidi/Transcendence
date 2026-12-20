@@ -4,6 +4,7 @@ import app from "./app";
 import { initializeSocket } from "@/realtime/socket";
 
 const PORT = Number(process.env.PORT ?? 3000);
+const httpServer = createServer(app);
 
 const httpServer = createServer(app);
 

@@ -16,7 +16,7 @@ export * from "./task.schema";
 export * from "./workspace-chat.schema";
 export * from "./direct-chat.schema";
 export * from "./notification.schema";
-
+export * from "./dashboard.schema";
 
 // Explicit exports prevent conflicting names from leaking through.
 export {
