@@ -21,6 +21,7 @@ import {
 
 import { userRoom } from "./utils/rooms";
 import { isUserOnline } from "./utils/presence";
+import { invalidatePresenceDashboard } from "./emitters/dashboard.emitter";
 
 let io: AppSocketServer | undefined;
 
@@ -77,6 +78,7 @@ export function initializeSocket(
 
     if (!wasOnline) {
       void emitPresenceUpdate(server, userId, true);
+      void invalidatePresenceDashboard(userId);
     }
 
     console.log(
@@ -104,6 +106,7 @@ export function initializeSocket(
 
       if (!isUserOnline(server, userId)) {
         void emitPresenceUpdate(server, userId, false);
+        void invalidatePresenceDashboard(userId);
       }
     });
   });

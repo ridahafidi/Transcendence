@@ -6,5 +6,6 @@ const router = Router();
 
 router.use(authenticate);
 router.get("/", dashboardController.getDashboard);
+router.get("/export", dashboardController.exportDashboard);
 
 export default router;

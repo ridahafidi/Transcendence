@@ -13,6 +13,7 @@ import { pool } from "@/config/database";
 import { emitNewNotification } from "@/realtime/emitters/notification.emitter";
 import * as notificationService from "@/modules/notifications/services/notification.service";
 import { getWorkspaceName } from "../repositories/workspace.repository";
+import { invalidateWorkspaceDashboard } from "@/realtime/emitters/dashboard.emitter";
 
 export async function getMembers(workspaceId: string, userId: string) {
   const result = await membersRepository.getMembers(workspaceId, userId);
@@ -96,6 +97,7 @@ export async function addMember(
     client.release();
   }
   emitNewNotification(notification);
+  await invalidateWorkspaceDashboard(workspaceId);
   return result;
 }
 
@@ -187,4 +189,5 @@ export async function removeMember(
 
   revokeWorkspaceAccess(workspaceId, targetUserId);
   emitNewNotification(notification);
+  await invalidateWorkspaceDashboard(workspaceId, [targetUserId]);
 }

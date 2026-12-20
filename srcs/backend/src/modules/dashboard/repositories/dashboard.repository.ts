@@ -5,6 +5,11 @@ import type {
   DashboardDateRange,
   DashboardActivity,
 } from "@/modules/dashboard/types/dashboard.types";
+import type { DashboardTask } from "@/modules/dashboard/types/dashboard.types";
+
+type DashboardTaskRow = Omit<DashboardTask, "dueDate"> & {
+  dueDate: Date | null;
+};
 
 type TaskStats = Pick<
   DashboardSummary,
@@ -191,12 +196,6 @@ export async function getDailyActivity(
 
   return rows;
 }
-
-import type { DashboardTask } from "@repo/shared";
-
-type DashboardTaskRow = Omit<DashboardTask, "dueDate"> & {
-  dueDate: Date | null;
-};
 
 /**
  * Retrieves the tasks assigned to a specific user.

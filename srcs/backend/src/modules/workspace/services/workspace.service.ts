@@ -2,6 +2,11 @@ import * as workspaceRepository from "@/modules/workspace/repositories/workspace
 import type { UpdateWorkspaceInput } from "@repo/shared";
 import { NotFoundError } from "@/errors/http-errors";
 import { revokeDeletedWorkspace } from "@/realtime/emitters/workspace.emitter";
+import {
+  invalidateUsersDashboards,
+  invalidateWorkspaceDashboard,
+} from "@/realtime/emitters/dashboard.emitter";
+import * as dashboardRepository  from "@/modules/dashboard/repositories/dashboard.repository";
 
 export async function getWorkspacesByUserId(
   userId: string,
@@ -40,13 +45,16 @@ export async function createWorkspace(
     name,
     description,
   );
-
+  await invalidateUsersDashboards([ownerId]);
   return workspaces;
 }
 
 export async function deleteWorkspace(workspaceId: string, userId: string) {
+  const memberIds =
+    await dashboardRepository.getMemberIdsByWorkspace(workspaceId);
   await workspaceRepository.deleteWorkspace(workspaceId, userId);
   revokeDeletedWorkspace(workspaceId);
+  await invalidateUsersDashboards(memberIds);
 }
 
 export async function updateWorkspace(
@@ -54,5 +62,11 @@ export async function updateWorkspace(
   userId: string,
   data: UpdateWorkspaceInput,
 ) {
-  return await workspaceRepository.updateWorkspace(workspaceId, userId, data);
+  const result = await workspaceRepository.updateWorkspace(
+    workspaceId,
+    userId,
+    data,
+  );
+  await invalidateWorkspaceDashboard(workspaceId);
+  return result;
 }
