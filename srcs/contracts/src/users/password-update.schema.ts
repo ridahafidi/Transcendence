@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { passwordSchema } from './password.schema';
+import { passwordSchema } from '../identity/password.schema';
 
 
 export const passwordUpdateSchema = z.object({

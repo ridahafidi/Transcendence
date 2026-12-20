@@ -6,7 +6,7 @@ import {
   addMemberSchema,
   memberParamsSchema,
   updateMemberRoleSchema,
-} from "@repo/shared";
+} from "@repo/contracts";
 
 export async function getMembers(req: Request, res: Response) {
   const validation = workspaceIdSchema.safeParse(req.params);

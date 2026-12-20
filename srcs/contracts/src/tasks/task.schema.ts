@@ -1,5 +1,5 @@
+import {workspaceIdSchema} from "../workspaces/workspace.schema"
 import { z } from "zod";
-import {workspaceIdSchema} from "./workspace.schema"
 
 export const taskStatusSchema = z.enum(["TODO", "IN_PROGRESS", "DONE"]);
 

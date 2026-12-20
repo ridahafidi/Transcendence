@@ -6,7 +6,7 @@ import {
   directChatParamsSchema,
   messagePaginationSchema,
   createDirectMessageSchema,
-} from "@repo/shared";
+} from "@repo/contracts";
 
 import { BadRequestError } from "@/errors/http-errors";
 

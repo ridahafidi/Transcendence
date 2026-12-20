@@ -1,6 +1,7 @@
 import { oauthConfig } from '@/config/oauth';
 import { find42Account, create42Account } from '@/modules/auth/repositories/oauth.repository';
-import { oauthProfileSchema, oauthTokenSchema, type OAuthToken, type OAuthProfile } from '@repo/shared';
+import { oauthProfileSchema, type OAuthProfile } from "../schemas/oauth-profile.schema";
+import { oauthTokenSchema, type OAuthToken } from "../schemas/oauth-token.schema";
 import { AppError } from '@/errors/app-error';
 
 export async function resolve42User(profile: OAuthProfile) {

@@ -1,4 +1,4 @@
-import { registerSchema } from '@repo/shared';
+import { registerSchema } from '@repo/contracts';
 
 export interface ValidationError {
     field: 'username' | 'email' | 'password' | 'body';

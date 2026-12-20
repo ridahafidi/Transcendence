@@ -1,5 +1,5 @@
+import { usernameSchema } from '../identity/username.schema';
 import { z } from 'zod';
-import { usernameSchema } from './username.schema';
 
 export const profileUpdateSchema = z.object({
     username: usernameSchema.optional(),

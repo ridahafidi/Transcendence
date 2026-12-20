@@ -1,5 +1,5 @@
+import { databaseIdSchema } from "../common/database-id.schema";
 import { z } from "zod";
-import { databaseIdSchema } from "./workspace-chat.schema";
 
 export const notificationIdSchema = databaseIdSchema;
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { usernameSchema } from "./username.schema";
+import { usernameSchema } from "../identity/username.schema";
 import { workspaceIdSchema } from "./workspace.schema";
 
 export const memberRoleSchema = z.enum([

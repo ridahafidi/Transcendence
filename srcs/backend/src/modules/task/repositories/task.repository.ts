@@ -1,6 +1,6 @@
 import { pool } from "@/config/database";
 import type { PoolClient } from "pg";
-import type { CreateTaskInput, UpdateTaskInput } from "@repo/shared";
+import type { CreateTaskInput, UpdateTaskInput } from "@repo/contracts";
 
 export async function getTasks(workspaceId: string, requesterId: string) {
   const result = await pool.query(

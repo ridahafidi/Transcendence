@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { updateCurrentUser } from '@/modules/users/services/user.service';
-import type { ProfileUpdateInput } from '@repo/shared';
+import type { ProfileUpdateInput } from '@repo/contracts';
 import type { UpdateUserProfileData } from '@/modules/users/repositories/user.repository';
 
 

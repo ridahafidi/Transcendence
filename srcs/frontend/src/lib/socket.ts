@@ -7,8 +7,11 @@ export type AppClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>
 
 export const socket: AppClientSocket = io({ autoConnect: false });
 const MAX_CONSECUTIVE_RENEWALS = 3;
+
 let renewals = 0;
+
 let renewing = false;
+
 async function renewSessionAndReconnect(): Promise<void> {
     if (renewing || renewals >= MAX_CONSECUTIVE_RENEWALS) return;
     renewing = true;
@@ -22,12 +25,15 @@ async function renewSessionAndReconnect(): Promise<void> {
         renewing = false;
     }
 }
+
 socket.on('connect', () => {
     renewals = 0;
 });
+
 socket.on('connect_error', (error) => {
     if (error.message === 'AUTH_REQUIRED') void renewSessionAndReconnect();
 });
+
 socket.on('disconnect', (reason) => {
     if (reason === 'io server disconnect') void renewSessionAndReconnect();
 });

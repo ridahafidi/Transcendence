@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { usernameSchema } from './username.schema';
-import { passwordSchema } from './password.schema';
-import { emailSchema } from './email.schema';
+import { emailSchema } from '../identity/email.schema';
+import { usernameSchema } from '../identity/username.schema';
+import { passwordSchema } from '../identity/password.schema';
 
 export const registerSchema = z.object({
     username: usernameSchema,

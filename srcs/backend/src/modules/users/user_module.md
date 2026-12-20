@@ -155,7 +155,7 @@ The Users module uses the shared validation middleware:
 
 `validateRequest()`
 
-Validation schemas are imported from `@repo/shared`:
+Validation schemas are imported from `@repo/contracts`:
 
 - `profileUpdateSchema`
 - `emailUpdateSchema`
@@ -231,7 +231,7 @@ The Users module relies on:
 
 - `express`: HTTP routing and request handling.
 - `pg`: PostgreSQL database access.
-- `@repo/shared`: shared validation schemas.
+- `@repo/contracts`: shared validation schemas.
 - Existing authentication middleware.
 - Shared application error middleware.
 

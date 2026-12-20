@@ -1,10 +1,10 @@
 import type { Request, Response } from "express";
 
-import { notificationPaginationSchema } from "@repo/shared";
+import { notificationPaginationSchema } from "@repo/contracts";
 
 import { BadRequestError, UnauthorizedError } from "@/errors/http-errors";
 
-import { notificationParamsSchema } from "@repo/shared";
+import { notificationParamsSchema } from "@repo/contracts";
 
 import * as notificationService from "@/modules/notifications/services/notification.service";
 
