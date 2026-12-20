@@ -652,10 +652,13 @@ export default function WorkspaceDetail({
         />
       )}
       {view === 'Files' && (
-        <WorkspaceFiles name={workspace.name} files={tabs.files} onUpload={(file) => {
-          setTabs((current) => ({ ...current, files: [...current.files, file] }))
-          addActivity(`You added ${file.name}`, 'File added in preview')
-        }} />
+        <WorkspaceFiles
+          workspaceId={workspace.id}
+          name={workspace.name}
+          members={members}
+          currentUserId={user?.id}
+          onActivity={addActivity}
+        />
       )}
       {view === 'Members' && (
         <WorkspaceMembers
