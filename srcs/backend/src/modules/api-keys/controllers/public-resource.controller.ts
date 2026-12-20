@@ -4,13 +4,13 @@ import { z } from "zod";
 import {
   createTaskSchema,
   workspaceQuerySchema,
-} from "@repo/shared";
+} from "@repo/contracts";
 
 import * as workspaceService from "@/modules/workspace/services/workspace.service";
 import * as taskService from "@/modules/task/services/task.service";
 import {
   updateTaskSchema,
-} from "@repo/shared";
+} from "@repo/contracts";
 
 
 
