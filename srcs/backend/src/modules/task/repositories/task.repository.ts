@@ -1,4 +1,5 @@
 import { pool } from "@/config/database";
+import type { PoolClient } from "pg";
 import type { CreateTaskInput, UpdateTaskInput } from "@repo/shared";
 
 export async function getTasks(workspaceId: string, requesterId: string) {
@@ -52,8 +53,9 @@ export async function createTask(
   workspaceId: string,
   requesterId: string,
   data: CreateTaskInput,
+  client: PoolClient,
 ) {
-  const result = await pool.query(
+  const result = await client.query(
     `
     WITH new_task AS (
       INSERT INTO tasks (
@@ -145,6 +147,7 @@ export async function updateTask(
   taskId: string,
   requesterId: string,
   data: UpdateTaskInput,
+  client: PoolClient,
 ) {
   const values: unknown[] = [workspaceId, taskId, requesterId, data.version];
 
@@ -174,9 +177,15 @@ export async function updateTask(
   values.push(data.assigneeId ?? null);
   const assigneeParam = `$${values.length}`;
 
-  const result = await pool.query(
+  const result = await client.query(
     `
-    WITH updated_task AS (
+    WITH old AS (
+      SELECT assignee_id
+      FROM tasks
+      WHERE workspace_id = $1
+        AND id = $2
+    ),
+    updated_task AS (
       UPDATE tasks AS t
       SET ${updates.join(", ")}
       WHERE t.workspace_id = $1
@@ -219,7 +228,7 @@ export async function updateTask(
           'badgeColor', u.badge_color
         )
       END AS assignee,
-
+      old.assignee_id::TEXT AS "previousAssigneeId",
       t.created_by::TEXT AS "createdBy",
       t.due_date AS "dueDate",
       t.created_at AS "createdAt",
@@ -227,6 +236,7 @@ export async function updateTask(
       t.version
 
     FROM updated_task AS t
+    CROSS JOIN old
     LEFT JOIN users AS u
       ON u.id = t.assignee_id;
     `,
@@ -258,4 +268,57 @@ export async function deleteTask(
   );
 
   return result.rowCount === 1;
+}
+
+export async function getTaskWorkspaceId(taskId: string): Promise<string | null> {
+  const result = await pool.query(
+    `
+    SELECT workspace_id::TEXT AS "workspaceId"
+    FROM tasks
+    WHERE id = $1
+    `,
+    [taskId],
+  );
+
+  return result.rows[0]?.workspaceId ?? null;
+}
+
+export async function getTask(workspaceId: string, taskId: string) {
+  const result = await pool.query(
+    `
+    SELECT
+      t.id::TEXT AS id,
+      t.workspace_id::TEXT AS "workspaceId",
+      t.title,
+      t.description,
+      t.status,
+      t.priority,
+
+      CASE
+        WHEN u.id IS NULL THEN NULL
+        ELSE JSON_BUILD_OBJECT(
+          'id', u.id::TEXT,
+          'username', u.username,
+          'displayName', u.display_name,
+          'badgeColor', u.badge_color
+        )
+      END AS assignee,
+
+      t.created_by::TEXT AS "createdBy",
+      t.due_date AS "dueDate",
+      t.created_at AS "createdAt",
+      t.updated_at AS "updatedAt",
+      t.version
+
+    FROM tasks AS t
+    LEFT JOIN users AS u
+      ON u.id = t.assignee_id
+
+    WHERE t.workspace_id = $1
+      AND t.id = $2;
+    `,
+    [workspaceId, taskId],
+  );
+
+  return result.rows[0] ?? null;
 }

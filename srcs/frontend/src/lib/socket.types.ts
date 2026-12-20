@@ -20,6 +20,7 @@ export interface ChatMessagePayload {
 
 export interface NotificationPayload {
   id: string
+  userId?: string
   type: string
   entityType: string | null
   entityId: string | null
@@ -48,7 +49,9 @@ export type PresenceGetAck =
 
 export interface ServerToClientEvents {
   'notification:new': (notification: NotificationPayload) => void
-  'notification:read': (payload: { id?: string; all?: boolean }) => void
+  'notification:read': (payload: { id: string }) => void
+  'notification:read_all': (payload: { updatedCount: number }) => void
+  'notification:deleted': (payload: { id: string }) => void
   'message:new': (message: ChatMessagePayload) => void
   'workspace:message:new': (message: ChatMessagePayload) => void
   'workspace:access_revoked': (payload: { workspaceId: string }) => void

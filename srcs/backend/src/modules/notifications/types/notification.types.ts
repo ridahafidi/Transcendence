@@ -14,11 +14,21 @@ export type NotificationEntityType =
   | "TASK"
   | "CONVERSATION";
 
+export interface CreateNotificationInput {
+  userId: string;
+  actorId: string;
+  type: NotificationType;
+  entityType: NotificationEntityType;
+  entityId: string;
+  message: string;
+}
+
+export type InsertNotificationInput = Omit<CreateNotificationInput, "actorId">;
 export interface Notification {
   id: string;
   userId: string;
-  type: string;
-  entityType: string | null;
+  type: NotificationType;
+  entityType: NotificationEntityType | null;
   entityId: string | null;
   message: string;
   isRead: boolean;

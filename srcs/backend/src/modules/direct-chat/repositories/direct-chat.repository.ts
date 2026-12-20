@@ -5,6 +5,9 @@ import type {
   DirectMessage,
   CreateDirectMessageData,
 } from "@/modules/direct-chat/types/direct-chat.types";
+import { createNotification } from "@/modules/notifications/services/notification.service";
+import { emitNewNotification } from "@/realtime/emitters/notification.emitter";
+import type { Notification } from "@/modules/notifications/types/notification.types";
 
 export async function getConversationsByUserId(
   userId: string,
@@ -180,6 +183,8 @@ export async function createDirectMessage(
   const { userId, friendId, content } = data;
 
   const client = await pool.connect();
+  let message;
+  let notification: Notification | null = null;
 
   try {
     await client.query("BEGIN");
@@ -297,20 +302,30 @@ export async function createDirectMessage(
       throw new Error("Message insertion failed");
     }
 
-    const message: DirectMessage = {
+    message = {
       ...row,
       createdAt: new Date(row.createdAt).toISOString(),
     };
 
     // 5. Commit the transaction.
-
+    notification = await createNotification(
+      {
+        userId: friendId,
+        actorId: message.sender.id,
+        type: "DIRECT_MESSAGE",
+        entityType: "CONVERSATION",
+        entityId: message.conversationId,
+        message: `${message.sender.username} sent you a message.`,
+      },
+      client,
+    );
     await client.query("COMMIT");
-
-    return message;
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
   } finally {
     client.release();
   }
+  emitNewNotification(notification);
+  return message;
 }

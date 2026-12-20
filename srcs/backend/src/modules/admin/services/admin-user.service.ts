@@ -1,5 +1,5 @@
-import {getAllUsers, getUserById, updateAdminUser, deactivateUser, countActiveAdmins} from '@/modules/admin/repositories/admin-user.repository';
-import type {Users, UserRetrievalResult, UpdateAdminUserInput} from '@/modules/admin/repositories/admin-user.repository';
+import {getAllUsers, getUserById, updateAdminUser, deactivateUser, enableUser, countActiveAdmins} from '@/modules/admin/repositories/admin-user.repository';
+import type {UserData, Users, UserRetrievalResult, UpdateAdminUserInput} from '@/modules/admin/repositories/admin-user.repository';
 import {registerUser} from '@/modules/auth/services/registration.service';
 import type {CreatedUser} from '@/modules/auth/repositories/user.repository';
 import { AppError } from '@/errors/app-error';
@@ -124,4 +124,14 @@ export async function deactivateUserService(userId: string, adminId: string): Pr
     }
 }
     return await deactivateUser(userId);
-}   
+}
+
+export async function enableUserService(userId: string): Promise<UserData> {
+    const enabledUser = await enableUser(userId);
+
+    if (!enabledUser) {
+        throw new AppError('User not found.', 404, 'USER_NOT_FOUND');
+    }
+
+    return enabledUser;
+}

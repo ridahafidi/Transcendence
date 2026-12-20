@@ -1,5 +1,12 @@
 import { NotFoundError } from "@/errors/http-errors";
 import * as notificationRepository from "@/modules/notifications/repositories/notification.repository";
+import type { CreateNotificationInput, Notification } from "@/modules/notifications/types/notification.types";
+import type { PoolClient } from "pg";
+import {
+  emitNotificationRead,
+  emitAllNotificationsRead,
+  emitNotificationDeleted,
+} from "@/realtime/emitters/notification.emitter";
 
 export async function getNotifications(
   userId: string,
@@ -54,7 +61,7 @@ export async function markNotificationAsRead(
             "NOTIFICATION_NOT_FOUND",
         );
     }
-
+    emitNotificationRead(userId, notificationId);
     return {
         id: notificationId,
         isRead: true,
@@ -68,7 +75,7 @@ export async function markAllNotificationsAsRead(
         await notificationRepository.markAllNotificationsAsRead(
             userId,
         );
-
+    emitAllNotificationsRead(userId, updatedCount);
     return {
         updatedCount,
     };
@@ -90,4 +97,28 @@ export async function deleteNotification(
             "NOTIFICATION_NOT_FOUND",
         );
     }
+    emitNotificationDeleted(userId, notificationId);
+}
+
+export async function createNotification(
+    input: CreateNotificationInput,
+    client?: PoolClient,
+): Promise<Notification | null> {
+    if (input.actorId === input.userId) {
+        return null;
+    }
+
+    const notification =
+        await notificationRepository.createNotification(
+            {
+                userId: input.userId,
+                type: input.type,
+                entityType: input.entityType,
+                entityId: input.entityId,
+                message: input.message,
+            },
+            client,
+        );
+
+    return notification;
 }

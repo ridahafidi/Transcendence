@@ -2,6 +2,7 @@ import { pool } from "@/config/database";
 import { AppError } from "@/errors/app-error";
 import { ForbiddenError } from "@/errors/http-errors";
 import type { UpdateWorkspaceInput } from "@repo/shared";
+import type { PoolClient } from "pg";
 
 export async function getWorkspacesByUserId(
   userId: string,
@@ -241,4 +242,19 @@ export async function updateWorkspace(
   }
 
   return result.rows[0];
+}
+
+export async function getWorkspaceName(
+  workspaceId: string,
+  client: PoolClient,
+): Promise<string | null> {
+  const result = await client.query<{ name: string }>(
+    `
+    SELECT name
+    FROM workspaces
+    WHERE id = $1
+    `,
+    [workspaceId],
+  );
+  return result.rows[0]?.name ?? null;
 }

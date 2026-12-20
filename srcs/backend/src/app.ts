@@ -15,13 +15,36 @@ import publicApiRoutes from '@/modules/api-keys/routes/public-api.routes';
 import directChatRoutes from
   "@/modules/direct-chat/routes/direct-chat.routes";
 import notificationRoutes from "@/modules/notifications/routes/notification.routes";
+import swaggerUi from 'swagger-ui-express';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import fileRoutes from '@/modules/files/routes/file.routes';
 
 const app: Express = express();
+
+const openApiDocument = JSON.parse(
+    readFileSync(
+        fileURLToPath(new URL('./docs/openapi.json', import.meta.url)),
+        'utf-8'
+    )
+);
+
+app.get('/api/openapi.json', (_req: Request, res: Response) => {
+    res.json(openApiDocument);
+});
+
+app.use(
+    '/api/docs',
+    swaggerUi.serve,
+    swaggerUi.setup(openApiDocument)
+);
+
 app.use(sessionMiddleware);
 app.use(express.json());
 app.use(cookieParser());
 
 app.use('/api/v1/auth', authRoutes);
+
 
 app.use('/api/v1', userRoutes);
 
@@ -34,6 +57,8 @@ app.use('/api/v1/api-keys', apiKeyRoutes);
 app.use('/api/public/v1', publicApiRoutes);
 
 app.use('/api/v1/workspaces', workspaceRoutes);
+
+app.use('/api/v1/files', fileRoutes);
 
 app.use('/api/v1/conversations', directChatRoutes);
 
