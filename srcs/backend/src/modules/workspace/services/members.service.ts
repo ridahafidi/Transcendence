@@ -1,12 +1,16 @@
 import * as membersRepository from "@/modules/workspace/repositories/members.repository";
 import {
+  BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
 } from "@/errors/http-errors";
 import type { AddMemberInput, UpdateMemberRoleInput } from "@repo/shared";
 
-import { revokeWorkspaceAccess } from "@/realtime/emitters/workspace.emitter";
+import {
+  emitWorkspaceMemberRolesChanged,
+  revokeWorkspaceAccess,
+} from "@/realtime/emitters/workspace.emitter";
 
 import type { Notification } from "@/modules/notifications/types/notification.types";
 import { pool } from "@/config/database";
@@ -144,7 +148,79 @@ export async function updateMemberRole(
     client.release();
   }
   emitNewNotification(notification);
+  emitWorkspaceMemberRolesChanged(workspaceId, [requesterId, targetUserId]);
   return result;
+}
+
+export async function transferOwnership(
+  workspaceId: string,
+  requesterId: string,
+  targetUserId: string,
+) {
+  const requesterRole = await membersRepository.getMemberRole(
+    workspaceId,
+    requesterId,
+  );
+
+  if (requesterRole !== "OWNER") {
+    throw new ForbiddenError("Only the workspace owner can transfer ownership");
+  }
+
+  if (requesterId === targetUserId) {
+    throw new BadRequestError(
+      "You already own this workspace",
+      "INVALID_OWNERSHIP_TRANSFER",
+    );
+  }
+
+  const client = await pool.connect();
+  let notification: Notification | null = null;
+
+  try {
+    await client.query("BEGIN");
+    const updatedMembers = await membersRepository.transferOwnership(
+      workspaceId,
+      requesterId,
+      targetUserId,
+      client,
+    );
+
+    if (!updatedMembers) {
+      throw new ConflictError(
+        "Ownership could not be transferred. Verify the target is active and you are still the owner",
+      );
+    }
+
+    const workspaceName = await getWorkspaceName(workspaceId, client);
+
+    notification = await notificationService.createNotification(
+      {
+        userId: targetUserId,
+        actorId: requesterId,
+        type: "WORKSPACE_ROLE_CHANGED",
+        entityType: "WORKSPACE",
+        entityId: workspaceId,
+        message: `You are now the owner of the workspace "${workspaceName}"`,
+      },
+      client,
+    );
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  emitNewNotification(notification);
+  emitWorkspaceMemberRolesChanged(workspaceId, [requesterId, targetUserId]);
+
+  return {
+    previousOwnerId: requesterId,
+    newOwnerId: targetUserId,
+    formerOwnerRole: "MODERATOR" as const,
+  };
 }
 
 export async function removeMember(

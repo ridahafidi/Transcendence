@@ -17,6 +17,7 @@ taken from that token; it is not supplied in the request body.
 | `GET` | `/api/v1/workspaces/:workspaceId/members` | List members of a workspace |
 | `POST` | `/api/v1/workspaces/:workspaceId/members` | Add a user to a workspace |
 | `PATCH` | `/api/v1/workspaces/:workspaceId/members/:userId` | Change a workspace member's role |
+| `POST` | `/api/v1/workspaces/:workspaceId/members/:userId/transfer-ownership` | Transfer ownership to an existing member |
 | `DELETE` | `/api/v1/workspaces/:workspaceId/members/:userId` | Remove a member from a workspace |
 
 `workspaceId` must be a positive integer represented as a string, such as
@@ -154,6 +155,8 @@ Only a workspace `OWNER` can change a member's role. The target must already
 belong to the workspace, and the workspace owner cannot be targeted. The
 endpoint can promote a member to moderator or demote a moderator to member.
 Owners cannot be assigned or transferred through this endpoint.
+The requester and target receive `workspace:member_roles_changed` so open
+workspace member lists can refresh.
 
 ### Successful response
 
@@ -177,6 +180,48 @@ HTTP `200`:
 | `403` | Requester is not the workspace owner, target is not a member, or target is the owner |
 | `500` | Unexpected server or database error |
 
+## Transfer workspace ownership
+
+```http
+POST /api/v1/workspaces/12/members/8/transfer-ownership
+Cookie: access_token=<JWT>
+```
+
+The authenticated workspace `OWNER` can transfer ownership to another existing
+active `MEMBER` or `MODERATOR`. No request body is required. The transfer is atomic:
+the selected member becomes `OWNER`, and the previous owner becomes
+`MODERATOR`. The operation is serialized per workspace and fails without
+changing either role if the requester is no longer the owner or the target is
+no longer eligible.
+
+The new owner receives a `WORKSPACE_ROLE_CHANGED` notification. The current
+owner cannot transfer ownership to themselves. Both owners receive
+`workspace:member_roles_changed` so their open member lists can refresh.
+
+### Successful response
+
+HTTP `200`:
+
+```json
+{
+  "data": {
+    "previousOwnerId": "3",
+    "newOwnerId": "8",
+    "formerOwnerRole": "MODERATOR"
+  }
+}
+```
+
+### Errors
+
+| Status | Meaning |
+|---|---|
+| `400` | Invalid member parameters or transfer to self |
+| `401` | Missing or invalid authentication |
+| `403` | Requester is not the workspace owner |
+| `409` | Target is not an active eligible member, or ownership changed before transfer |
+| `500` | Unexpected server or database error |
+
 ## Remove a member
 
 ```http
@@ -198,8 +243,8 @@ identified from authentication; do not send a requester ID or request body.
 | `MEMBER` or not a workspace member | Any role | No |
 
 Members cannot remove themselves through this endpoint. An owner cannot remove
-the owner account; ownership must be transferred before the owner can leave,
-and ownership transfer is not currently supported.
+the owner account; transfer ownership to another member before the former owner
+can be removed by the new owner.
 
 When a member is removed, any tasks in this workspace assigned to that member
 are set to unassigned. Other task data is retained.

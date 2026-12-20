@@ -71,6 +71,27 @@ export async function updateMemberRole(req: Request, res: Response) {
 
   res.status(200).json({ data: result });
 }
+
+export async function transferOwnership(req: Request, res: Response) {
+  const validation = memberParamsSchema.safeParse(req.params);
+
+  if (!validation.success) {
+    throw new BadRequestError(
+      "Invalid member parameters",
+      "INVALID_MEMBER_PARAMS",
+    );
+  }
+
+  const { workspaceId, userId } = validation.data;
+  const result = await membersService.transferOwnership(
+    workspaceId,
+    req.user!.id,
+    userId,
+  );
+
+  res.status(200).json({ data: result });
+}
+
 export async function removeMember(
   req: Request,
   res: Response,
