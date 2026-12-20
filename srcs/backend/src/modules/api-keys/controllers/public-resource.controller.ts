@@ -2,8 +2,8 @@
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import {
-  paginationSchema,
   createTaskSchema,
+  workspaceQuerySchema,
 } from "@repo/shared";
 
 import * as workspaceService from "@/modules/workspace/services/workspace.service";
@@ -46,19 +46,16 @@ export async function getPublicWorkspaces(
 ): Promise<void> {
   try {
     const userId = getApiKeyUserId(req);
-    const validation = paginationSchema.safeParse(req.query);
+    const validation = workspaceQuerySchema.safeParse(req.query);
 
     if (!validation.success) {
-      res.status(400).json({ message: "Invalid pagination parameters." });
+      res.status(400).json({ message: "Invalid workspace query parameters." });
       return;
     }
 
-    const { page, limit } = validation.data;
-
     const result = await workspaceService.getWorkspacesByUserId(
       userId,
-      page,
-      limit,
+      validation.data,
     );
 
     res.status(200).json({ data: result });

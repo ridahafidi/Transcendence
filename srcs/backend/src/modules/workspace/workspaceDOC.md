@@ -44,7 +44,7 @@ Unauthenticated requests, missing cookies, invalid tokens, or tokens without a s
 ### Request
 
 ```http
-GET /api/v1/workspaces?page=1&limit=8
+GET /api/v1/workspaces?page=1&limit=8&filter=with_tasks&sort=recent
 Cookie: access_token=<JWT>
 ```
 
@@ -54,10 +54,16 @@ Cookie: access_token=<JWT>
 |---|---|---|---|---|
 | `page` | Integer | No | `1` | Greater than or equal to 1 |
 | `limit` | Integer | No | `8` | Integer from 1 to 50 |
+| `filter` | String | No | `all` | `all`, `with_tasks`, or `without_tasks` |
+| `sort` | String | No | `recent` | `recent`, `name`, or `tasks` |
 
-The values are coerced and validated with Zod in `srcs/shared/src/pagination.schema.ts`.
+`with_tasks` includes workspaces with at least one task; `without_tasks` includes
+workspaces with no tasks. `recent` sorts by creation time descending, `name`
+sorts alphabetically (case-insensitive), and `tasks` sorts by task count
+descending. Ties are ordered by workspace ID descending. All values are coerced
+and validated with Zod in `srcs/shared/src/workspace.schema.ts`.
 
-Invalid pagination produces:
+Invalid query parameters produce:
 
 ```http
 HTTP 400
@@ -66,8 +72,8 @@ HTTP 400
 ```json
 {
   "error": {
-    "code": "INVALID_PAGINATION",
-    "message": "Invalid pagination parameters"
+    "code": "INVALID_WORKSPACE_QUERY",
+    "message": "Invalid workspace query parameters"
   }
 }
 ```
@@ -75,8 +81,8 @@ HTTP 400
 ### Processing flow
 
 1. `authenticate` verifies the JWT cookie and sets `req.user.id`.
-2. The controller validates `page` and `limit`.
-3. The service passes the authenticated user ID and pagination values to the repository.
+2. The controller validates `page`, `limit`, `filter`, and `sort`.
+3. The service passes the authenticated user ID and validated query to the repository.
 4. The repository calculates:
 
 ```text

@@ -1,78 +1,107 @@
 import { pool } from "@/config/database";
 import { AppError } from "@/errors/app-error";
 import { ForbiddenError } from "@/errors/http-errors";
-import type { UpdateWorkspaceInput } from "@repo/shared";
+import type { UpdateWorkspaceInput, WorkspaceQuery } from "@repo/shared";
 import type { PoolClient } from "pg";
+
+const filterConditions: Record<WorkspaceQuery["filter"], string> = {
+  all: "TRUE",
+  with_tasks: `
+    EXISTS (
+      SELECT 1 FROM tasks WHERE workspace_id = w.id
+    )
+  `,
+  without_tasks: `
+    NOT EXISTS (
+      SELECT 1 FROM tasks WHERE workspace_id = w.id
+    )
+  `,
+};
+
+const sortConditions: Record<WorkspaceQuery["sort"], string> = {
+  name: "LOWER(w.name) ASC, w.id DESC",
+  tasks: "COALESCE(t.task_count, 0) DESC, w.id DESC",
+  recent: "w.created_at DESC, w.id DESC",
+};
 
 export async function getWorkspacesByUserId(
   userId: string,
-  page: number,
-  limit: number,
+  data: WorkspaceQuery,
 ) {
+  const { page, limit, filter, sort } = data;
   const offset = (page - 1) * limit;
+
   const query = `
-  SELECT
-    w.id::TEXT AS id,
-    w.name,
-    w.description,
+    SELECT
+      w.id::TEXT AS id,
+      w.name,
+      w.description,
 
-    COALESCE(t.task_count, 0)::INT AS "taskCount",
+      COALESCE(t.task_count, 0)::INT AS "taskCount",
 
-    CASE
+      CASE
         WHEN COALESCE(t.task_count, 0) = 0 THEN 0
         ELSE ROUND(
-            t.done_count * 100.0 / t.task_count
+          t.done_count * 100.0 / t.task_count
         )::INT
-    END AS "progressPercentage",
+      END AS "progressPercentage",
 
-    COALESCE(m.members, '[]'::JSON) AS members
+      COALESCE(m.members, '[]'::JSON) AS members
 
-  FROM workspaces w
+    FROM workspaces w
 
-  JOIN workspace_members wm
-    ON wm.workspace_id = w.id
+    JOIN workspace_members wm
+      ON wm.workspace_id = w.id
 
-  LEFT JOIN LATERAL (
-    SELECT
+    LEFT JOIN LATERAL (
+      SELECT
         COUNT(*) AS task_count,
         COUNT(*) FILTER (WHERE status = 'DONE') AS done_count
-    FROM tasks
-    WHERE workspace_id = w.id
-  ) t ON TRUE
+      FROM tasks
+      WHERE workspace_id = w.id
+    ) t ON TRUE
 
-  LEFT JOIN LATERAL (
-    SELECT
+    LEFT JOIN LATERAL (
+      SELECT
         JSON_AGG(
-            JSON_BUILD_OBJECT(
-                'id', u.id::TEXT,
-                'name', COALESCE(u.display_name, u.username),
-                'badgeColor', u.badge_color
-            )
-            ORDER BY wm2.joined_at
+          JSON_BUILD_OBJECT(
+            'id', u.id::TEXT,
+            'name', COALESCE(u.display_name, u.username),
+            'badgeColor', u.badge_color
+          )
+          ORDER BY wm2.joined_at
         ) AS members
 
-    FROM workspace_members wm2
-    JOIN users u ON u.id = wm2.user_id
-    WHERE wm2.workspace_id = w.id
-  ) m ON TRUE
+      FROM workspace_members wm2
+      JOIN users u ON u.id = wm2.user_id
+      WHERE wm2.workspace_id = w.id
+    ) m ON TRUE
 
-  WHERE wm.user_id = $1
+    WHERE wm.user_id = $1
+      AND ${filterConditions[filter]}
 
-  ORDER BY w.created_at DESC
-  LIMIT $2 OFFSET $3
+    ORDER BY ${sortConditions[sort]}
+
+    LIMIT $2 OFFSET $3
   `;
-  const result = await pool.query(query, [userId, limit, offset]);
+
+  const result = await pool.query(query, [
+    userId,
+    limit,
+    offset,
+  ]);
 
   const countResult = await pool.query(
-    // counting the number of workspaces a user has
     `
-    SELECT COUNT(*)::INT AS total
-    FROM workspaces w
-    JOIN workspace_members wm ON wm.workspace_id = w.id
-    WHERE wm.user_id = $1
-  `,
+      SELECT COUNT(*)::INT AS total
+      FROM workspaces w
+      JOIN workspace_members wm ON wm.workspace_id = w.id
+      WHERE wm.user_id = $1
+        AND ${filterConditions[filter]}
+    `,
     [userId],
   );
+
   const total = countResult.rows[0].total;
 
   return {

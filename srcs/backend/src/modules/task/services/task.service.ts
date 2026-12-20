@@ -11,6 +11,7 @@ import { pool } from "@/config/database";
 import { createTaskAssignmentNotifications } from "@/modules/notifications/utils/notification.utils";
 import type { Notification } from "@/modules/notifications/types/notification.types";
 import { emitNewNotification } from "@/realtime/emitters/notification.emitter";
+import { invalidateWorkspaceDashboard } from "@/realtime/emitters/dashboard.emitter";
 
 export async function getTasks(workspaceId: string, requesterId: string) {
   const role = await membersRepository.getMemberRole(workspaceId, requesterId);
@@ -83,6 +84,7 @@ export async function createTask(
     client.release();
   }
   for (const notification of notifications) emitNewNotification(notification);
+  await invalidateWorkspaceDashboard(workspaceId);
   return result;
 }
 
@@ -155,6 +157,7 @@ export async function updateTask(
     client.release();
   }
   for (const notification of notifications) emitNewNotification(notification);
+  await invalidateWorkspaceDashboard(workspaceId);
   return result;
 }
 
@@ -184,6 +187,7 @@ export async function deleteTask(
   if (!deleted) {
     throw new ForbiddenError("Cannot delete this task");
   }
+  await invalidateWorkspaceDashboard(workspaceId);
 }
 
 export async function getTaskById(

@@ -1,6 +1,5 @@
 import { getIO } from "@/realtime/socket";
-import { workspaceRoom } from "@/realtime/utils/rooms";
-import { userRoom } from "@/realtime/utils/rooms";
+import { userRoom, workspaceRoom } from "@/realtime/utils/rooms";
 import type { WorkspaceMessage } from "@/modules/workspace-chat/types/workspace-chat.types";
 
 export function emitWorkspaceMessage(message: WorkspaceMessage): void {
@@ -30,4 +29,20 @@ export function revokeDeletedWorkspace(
   });
 
   io.in(room).socketsLeave(room);
+}
+
+export function emitWorkspaceMemberRolesChanged(
+  workspaceId: string,
+  userIds: string[],
+): void {
+  try {
+    const rooms = [...new Set(userIds)].map(userRoom);
+    if (rooms.length === 0) return;
+
+    getIO().to(rooms).emit("workspace:member_roles_changed", {
+      workspaceId,
+    });
+  } catch (error) {
+    console.error("[Socket.IO] Failed to emit member role change", error);
+  }
 }

@@ -7,6 +7,7 @@ import type {
   WorkspaceMessage,
 } from "@/modules/workspace-chat/types/workspace-chat.types";
 import { emitWorkspaceMessage } from "@/realtime/emitters/workspace.emitter";
+import { invalidateWorkspaceDashboard } from "@/realtime/emitters/dashboard.emitter";
 
 export async function canAccessWorkspaceChat(
   workspaceId: string,
@@ -84,6 +85,6 @@ export async function createWorkspaceMessage(
   } catch (error) {
     console.error("[Socket.IO] FAILED to broadcast message", error);
   }
-
+  await invalidateWorkspaceDashboard(workspaceId);
   return message;
 }
