@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Send } from 'lucide-react'
+import { Avatar } from '@/components/Avatar'
 import { parseApiError } from '@/features/auth/api/auth.api'
 import { useAuth } from '@/features/auth/context/useAuth'
+import { getAvatarByUsernameUrl } from '@/features/profile/api/profile.api'
+import { profileInitials } from '@/features/settings/profile-preview'
 import { useSocket } from '@/features/realtime/context/useSocket'
 import type { ChatMessagePayload } from '@/lib/socket.types'
 import { normalizeWorkspaceMessage, workspacesApi } from './api/workspaces.api'
@@ -249,22 +252,36 @@ export function WorkspaceChat({
               const authorLabel = isMe
                 ? 'You'
                 : message.sender.displayName || `@${message.sender.username}`
+              const senderAvatarSrc = getAvatarByUsernameUrl(
+                message.sender.username,
+                isMe ? user?.avatarFileId : undefined,
+              )
 
               return (
                 <li
                   key={message.id}
-                  className={isMe ? 'ml-auto w-fit max-w-[85%]' : 'w-fit max-w-[85%]'}
+                  className={`flex max-w-[85%] items-end gap-2 ${
+                    isMe ? 'ml-auto flex-row-reverse' : ''
+                  }`}
                 >
-                  <p className={`mb-1 text-xs text-muted ${isMe ? 'text-right' : ''}`}>
-                    {authorLabel} · {formatMessageTime(message.createdAt)}
-                  </p>
-                  <p
-                    className={`rounded-md px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap ${
-                      isMe ? 'bg-primary/15 text-foreground' : 'bg-foreground/5 text-foreground'
-                    }`}
-                  >
-                    {message.content}
-                  </p>
+                  <Avatar
+                    initials={profileInitials(message.sender.displayName || message.sender.username)}
+                    src={senderAvatarSrc}
+                    badgeColor={message.sender.badgeColor || '#6366F1'}
+                    className="size-7 text-[10px]"
+                  />
+                  <div className="min-w-0">
+                    <p className={`mb-1 text-xs text-muted ${isMe ? 'text-right' : ''}`}>
+                      {authorLabel} · {formatMessageTime(message.createdAt)}
+                    </p>
+                    <p
+                      className={`rounded-md px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap ${
+                        isMe ? 'bg-primary/15 text-foreground' : 'bg-foreground/5 text-foreground'
+                      }`}
+                    >
+                      {message.content}
+                    </p>
+                  </div>
                 </li>
               )
             })

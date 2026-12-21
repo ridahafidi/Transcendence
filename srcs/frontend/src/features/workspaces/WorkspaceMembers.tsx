@@ -1,8 +1,11 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AlertTriangle, Shield, Trash2, UserPlus } from 'lucide-react'
+import { Avatar } from '@/components/Avatar'
 import { Modal } from '@/components/Modal'
 import { parseApiError } from '@/features/auth/api/auth.api'
+import { useAuth } from '@/features/auth/context/useAuth'
+import { getAvatarByUsernameUrl } from '@/features/profile/api/profile.api'
 import { profileInitials } from '@/features/settings/profile-preview'
 import { workspacesApi } from './api/workspaces.api'
 import type {
@@ -47,6 +50,7 @@ export function WorkspaceMembers({
   onMembersReload: (activity?: string) => Promise<void>
   onMembersChange: (members: WorkspaceMember[], activity: string) => void
 }) {
+  const { user: authUser } = useAuth()
   const [addError, setAddError] = useState('')
   const [actionError, setActionError] = useState('')
   const [isAdding, setIsAdding] = useState(false)
@@ -240,13 +244,15 @@ export function WorkspaceMembers({
                     className={`grid min-w-0 items-center gap-3 rounded-md border border-foreground/10 p-3 sm:grid-cols-[minmax(0,1fr)_auto] lg:rounded-none lg:border-x-0 lg:border-b-0 ${MEMBER_COLUMNS}`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        aria-hidden="true"
-                        style={{ backgroundColor: member.badgeColor || '#6366F1' }}
-                        className="inline-grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-background"
-                      >
-                        {profileInitials(displayName)}
-                      </span>
+                      <Avatar
+                        initials={profileInitials(displayName)}
+                        src={getAvatarByUsernameUrl(
+                          member.username,
+                          isSelf ? authUser?.avatarFileId : undefined,
+                        )}
+                        badgeColor={member.badgeColor || '#6366F1'}
+                        className="size-8 text-xs"
+                      />
                       <div className="min-w-0 wrap-anywhere">
                         <p className="font-medium">
                           {displayName}

@@ -49,6 +49,23 @@ export function getAvatarUrl(avatarFileId?: string | null): string | undefined {
   return `/api/v1/me/avatar?v=${encodeURIComponent(avatarFileId)}`
 }
 
+export function getUserAvatarUrl(
+  username?: string | null,
+  avatarFileId?: string | null,
+): string | undefined {
+  if (!username || !avatarFileId) return undefined
+  return `/api/v1/users/${encodeURIComponent(username)}/avatar?v=${encodeURIComponent(avatarFileId)}`
+}
+
+export function getAvatarByUsernameUrl(
+  username?: string | null,
+  version?: string | null,
+): string | undefined {
+  if (!username) return undefined
+  const base = `/api/v1/users/${encodeURIComponent(username)}/avatar`
+  return version ? `${base}?v=${encodeURIComponent(version)}` : base
+}
+
 export const profileApi = {
   async getMe(): Promise<AuthUser> {
     const { data } = await api.get<AuthUser>('/me')
@@ -95,6 +112,17 @@ export const profileApi = {
     const { data } = await api.get<Blob>('/me/avatar', {
       responseType: 'blob',
     })
+    return data
+  },
+
+  async getUserAvatar(username: string, signal?: AbortSignal): Promise<Blob> {
+    const { data } = await api.get<Blob>(
+      `/users/${encodeURIComponent(username)}/avatar`,
+      {
+        responseType: 'blob',
+        signal,
+      },
+    )
     return data
   },
 

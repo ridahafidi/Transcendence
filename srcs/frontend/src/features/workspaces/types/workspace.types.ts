@@ -6,6 +6,7 @@ export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
 
 export interface WorkspaceMemberSummary {
   id: string
+  username?: string
   name: string
   badgeColor: string
 }
