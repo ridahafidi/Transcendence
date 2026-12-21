@@ -7,6 +7,7 @@ import {
   Pencil,
   RefreshCw,
   ShieldAlert,
+  UserCheck,
   UserPlus,
   UserX,
   X,
@@ -19,6 +20,7 @@ import { Pagination } from '../components/Pagination'
 import { parseApiError } from '@/features/auth/api/auth.api'
 import { useAuth } from '@/features/auth/context/useAuth'
 import { adminApi } from '@/features/admin/api/admin.api'
+import { getAvatarByUsernameUrl } from '@/features/profile/api/profile.api'
 import type {
   AdminGlobalRole,
   AdminUserRecord,
@@ -100,13 +102,16 @@ export default function AdminPage() {
   const [isInspecting, setIsInspecting] = useState(false)
   const [inspectError, setInspectError] = useState<string | null>(null)
 
-  // Deactivate confirmation modal state (connects DELETE /api/v1/admin/users/:id)
+  // Deactivate / Enable confirmation modal state
   const [userToDeactivate, setUserToDeactivate] = useState<AdminUserRecord | null>(null)
   const [isDeactivating, setIsDeactivating] = useState(false)
+  const [userToEnable, setUserToEnable] = useState<AdminUserRecord | null>(null)
+  const [isEnabling, setIsEnabling] = useState(false)
 
   const formModalRef = useRef<HTMLDialogElement>(null)
   const detailModalRef = useRef<HTMLDialogElement>(null)
   const deactivateModalRef = useRef<HTMLDialogElement>(null)
+  const enableModalRef = useRef<HTMLDialogElement>(null)
 
   const requestKey = `${page}:${reloadKey}`
 
@@ -226,6 +231,17 @@ export default function AdminPage() {
     setUserToDeactivate(null)
   }
 
+  function openEnableModal(target: AdminUserRecord) {
+    setUserToEnable(target)
+    setActionError(null)
+    enableModalRef.current?.showModal()
+  }
+
+  function closeEnableModal() {
+    enableModalRef.current?.close()
+    setUserToEnable(null)
+  }
+
   async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const username = formUsername.trim()
@@ -300,6 +316,27 @@ export default function AdminPage() {
       closeDeactivateModal()
     } finally {
       setIsDeactivating(false)
+    }
+  }
+
+  async function handleConfirmEnable() {
+    if (!userToEnable) return
+    const target = userToEnable
+    setIsEnabling(true)
+    setActionError(null)
+    setFeedback(null)
+
+    try {
+      const res = await adminApi.enableUser(target.id)
+      setFeedback(`Reactivated user @${res.user.username}.`)
+      recordAudit(`Reactivated user #${res.user.id} (@${res.user.username})`)
+      closeEnableModal()
+      triggerReload()
+    } catch (err) {
+      setActionError(parseApiError(err).message)
+      closeEnableModal()
+    } finally {
+      setIsEnabling(false)
     }
   }
 
@@ -521,6 +558,10 @@ export default function AdminPage() {
                         <span className="flex min-w-0 items-center gap-2.5">
                           <Avatar
                             initials={profileInitials(displayLabel)}
+                            src={getAvatarByUsernameUrl(
+                              item.username,
+                              isSelf ? currentUser?.avatarFileId : undefined,
+                            )}
                             badgeColor={deterministicBadgeColor(item.username)}
                             className="size-8 shrink-0 text-xs"
                           />
@@ -575,6 +616,17 @@ export default function AdminPage() {
                             >
                               <UserX className="size-3.5" aria-hidden="true" />
                               Deactivate
+                            </button>
+                          )}
+                          {!item.isActive && (
+                            <button
+                              type="button"
+                              onClick={() => openEnableModal(item)}
+                              aria-label={`Enable ${item.username}`}
+                              className={`${ACTION} border-emerald-500/40 text-emerald-400`}
+                            >
+                              <UserCheck className="size-3.5" aria-hidden="true" />
+                              Enable
                             </button>
                           )}
                         </div>
@@ -764,7 +816,27 @@ export default function AdminPage() {
           )}
 
           {inspectedUser && (
-            <dl className="grid gap-2 text-sm">
+            <>
+              <div className="flex items-center gap-3 rounded-lg bg-foreground/5 p-3">
+                <Avatar
+                  initials={profileInitials(inspectedUser.displayName || inspectedUser.username)}
+                  src={getAvatarByUsernameUrl(
+                    inspectedUser.username,
+                    currentUser !== null && String(inspectedUser.id) === String(currentUser.id)
+                      ? currentUser.avatarFileId
+                      : undefined,
+                  )}
+                  badgeColor={deterministicBadgeColor(inspectedUser.username)}
+                  className="size-12 text-sm"
+                />
+                <div className="min-w-0">
+                  <p className="truncate font-medium">
+                    {inspectedUser.displayName || inspectedUser.username}
+                  </p>
+                  <p className="truncate text-xs text-muted">@{inspectedUser.username}</p>
+                </div>
+              </div>
+              <dl className="grid gap-2 text-sm">
               <div className="flex justify-between gap-2 border-b border-foreground/10 pb-1.5">
                 <dt className="text-muted">ID</dt>
                 <dd className="font-mono">{inspectedUser.id}</dd>
@@ -800,6 +872,7 @@ export default function AdminPage() {
                 <dd>{formatDateTime(inspectedUser.updatedAt)}</dd>
               </div>
             </dl>
+            </>
           )}
 
           {isInspecting && (
@@ -853,6 +926,37 @@ export default function AdminPage() {
             >
               <UserX className="size-4" aria-hidden="true" />
               {isDeactivating ? 'Deactivating…' : 'Deactivate user'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+      <Modal ref={enableModalRef} aria-labelledby="enable-user-title">
+        <div className="space-y-4">
+          <h2 id="enable-user-title" className="text-lg font-semibold">
+            Enable user?
+          </h2>
+          <p className="text-sm text-muted">
+            Are you sure you want to reactivate{' '}
+            <strong>@{userToEnable?.username ?? ''}</strong> ({userToEnable?.email ?? ''})?
+            They will be able to sign in again.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={isEnabling}
+              onClick={closeEnableModal}
+              className={`${ACTION} px-4 py-2 text-sm`}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isEnabling}
+              onClick={() => void handleConfirmEnable()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-background hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <UserCheck className="size-4" aria-hidden="true" />
+              {isEnabling ? 'Enabling…' : 'Enable user'}
             </button>
           </div>
         </div>

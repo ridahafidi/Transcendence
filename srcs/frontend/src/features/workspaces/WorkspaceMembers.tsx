@@ -17,7 +17,6 @@ import { CONTROL, PANEL, PRIMARY } from './workspace-styles'
 
 const ROLE_SELECT = `${CONTROL} scheme-light [&>option]:bg-white [&>option]:text-black`
 const MEMBER_COLUMNS = 'lg:grid-cols-[minmax(0,1.4fr)_minmax(6rem,0.55fr)_minmax(6rem,0.6fr)_minmax(0,1.4fr)]'
-const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/
 
 const ROLE_LABELS: Record<WorkspaceMemberRole, string> = {
   OWNER: 'Owner',
@@ -74,7 +73,7 @@ export function WorkspaceMembers({
 
     const form = event.currentTarget
     const formData = new FormData(form)
-    const username = String(formData.get('username') ?? '').trim()
+    const username = String(formData.get('username') ?? '').trim().replace(/^@/, '')
     const requestedRole = String(formData.get('role') ?? 'MEMBER')
     const role: AssignableWorkspaceRole =
       isOwner && requestedRole === 'MODERATOR' ? 'MODERATOR' : 'MEMBER'
@@ -82,8 +81,8 @@ export function WorkspaceMembers({
     setAddError('')
     setActionError('')
 
-    if (username.length < 3 || username.length > 20 || !USERNAME_REGEX.test(username)) {
-      setAddError('Username must be 3–20 characters (letters, numbers, and underscores only).')
+    if (!username) {
+      setAddError('Please enter a username.')
       return
     }
 
@@ -208,8 +207,6 @@ export function WorkspaceMembers({
               id="workspace-member-username"
               name="username"
               required
-              minLength={3}
-              maxLength={20}
               aria-label="Username"
               placeholder="Enter username…"
               className={`${CONTROL} min-w-0 flex-1 basis-full sm:basis-40`}
