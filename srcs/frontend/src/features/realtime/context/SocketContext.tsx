@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { api } from '@/lib/api'
 import { socket } from '@/lib/socket'
+import { refreshSession } from '@/lib/api'
 import { useAuth } from '@/features/auth/context/useAuth'
 import { SocketContext, type SocketStatus } from './useSocket'
 
@@ -43,7 +43,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       isRefreshingRef.current = true
       updateStatus('reconnecting')
       try {
-        await api.post('/auth/refresh')
+        await refreshSession()
         if (!cancelled) {
           socket.connect()
         }

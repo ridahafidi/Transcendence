@@ -5,7 +5,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/errors/http-errors";
-import type { AddMemberInput, UpdateMemberRoleInput } from "@repo/shared";
+import type { AddMemberInput, UpdateMemberRoleInput } from "@repo/contracts";
 
 import {
   emitWorkspaceMemberRolesChanged,

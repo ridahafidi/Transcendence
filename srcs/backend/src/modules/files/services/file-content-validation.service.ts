@@ -1,6 +1,6 @@
 import { AppError } from '@/errors/app-error';
 import type { InputFileValidation } from '@/modules/files/types/file-validation.types';
-import type { SupportedMIMEType } from '@repo/shared';
+import type { SupportedMIMEType } from '@repo/contracts';
 
 const PNG_SIGNATURE = Buffer.from([
     0x89, 0x50, 0x4E, 0x47,

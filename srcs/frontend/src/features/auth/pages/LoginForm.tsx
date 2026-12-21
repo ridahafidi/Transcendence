@@ -28,9 +28,6 @@ export default function LoginForm() {
             <input name="rememberMe" type="checkbox" className="accent-primary" />
             Keep me signed in
           </label>
-          <button type="button" className="cursor-pointer text-primary hover:underline" onClick={() => setMessage('Password reset is not available yet.')}>
-            Forgot your password?
-          </button>
         </div>
       </form>
 

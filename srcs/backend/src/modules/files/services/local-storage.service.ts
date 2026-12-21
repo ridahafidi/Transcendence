@@ -2,11 +2,11 @@ import 'dotenv/config';
 import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { fileUploadSchema } from '@/modules/files/schemas/storage.schema';
 import {
-    fileUploadSchema,
     supportedExtensionSchema,
     generalFileReadSchema,
-} from '@repo/shared';
+} from '@repo/contracts';
 import { AppError } from '@/errors/app-error';
 
 export type StorageArea = 'avatar' | 'file';

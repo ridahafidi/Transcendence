@@ -21,13 +21,12 @@ import type {
   WorkspaceTask,
 } from './types/workspace.types'
 import { initialWorkspaceTabs } from './workspace-preview-data'
-import { WorkspaceActivity } from './WorkspaceActivity'
 import { WorkspaceChat } from './WorkspaceChat'
 import { WorkspaceFiles } from './WorkspaceFiles'
 import { WorkspaceMembers } from './WorkspaceMembers'
 import { CONTROL, PRIMARY } from './workspace-styles'
 
-const VIEWS = ['Tasks', 'Chat', 'Files', 'Members', 'Activity'] as const
+const VIEWS = ['Tasks', 'Chat', 'Files', 'Members'] as const
 
 const STATUS_COLUMNS: { value: TaskStatus; label: string }[] = [
   { value: 'TODO', label: 'To do' },
@@ -553,7 +552,6 @@ export default function WorkspaceDetail({
           )}
           {view === 'Tasks' && <AddTaskDialog members={members} onAdd={handleCreateTask} />}
           {view === 'Chat' && <button type="button" className="cursor-pointer rounded-md bg-primary px-4 py-2 text-sm text-background" onClick={() => setView('Members')}>View members</button>}
-          {view === 'Activity' && <button type="button" className="cursor-pointer rounded-md bg-primary px-4 py-2 text-sm text-background" onClick={() => setView('Tasks')}>View tasks</button>}
         </div>
       </header>
 
@@ -652,10 +650,13 @@ export default function WorkspaceDetail({
         />
       )}
       {view === 'Files' && (
-        <WorkspaceFiles name={workspace.name} files={tabs.files} onUpload={(file) => {
-          setTabs((current) => ({ ...current, files: [...current.files, file] }))
-          addActivity(`You added ${file.name}`, 'File added in preview')
-        }} />
+        <WorkspaceFiles
+          workspaceId={workspace.id}
+          name={workspace.name}
+          members={members}
+          currentUserId={user?.id}
+          onActivity={addActivity}
+        />
       )}
       {view === 'Members' && (
         <WorkspaceMembers
@@ -974,7 +975,6 @@ export default function WorkspaceDetail({
         )}
       </dialog>
 
-      {view === 'Activity' && <WorkspaceActivity name={workspace.name} activity={tabs.activity} />}
     </main>
   )
 }

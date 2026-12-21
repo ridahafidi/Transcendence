@@ -1,4 +1,4 @@
-import { workspaceChatParamsSchema } from "@repo/shared";
+import { workspaceChatParamsSchema } from "@repo/contracts";
 
 import type { AppSocket } from "@/realtime/socket.types";
 

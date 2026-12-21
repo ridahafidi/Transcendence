@@ -1,5 +1,4 @@
 export { default as AdminPage } from './AdminPage';
-export { default as AnalyticsPage } from './AnalyticsPage';
 export { default as Dashboard } from './Dashboard';
 export { default as DesignSystemPage } from './DesignSystemPage';
 export { default as DeveloperPage } from './DeveloperPage';

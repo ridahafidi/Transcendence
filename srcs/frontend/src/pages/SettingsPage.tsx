@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import AppShell from '../components/AppShell'
 import { Avatar } from '../components/Avatar'
-import { Card } from '../components/Card'
 import { Tabs } from '../components/Tabs'
 import { Toast } from '../components/Toast'
 import { useAuth } from '@/features/auth/context/useAuth'
@@ -16,7 +15,7 @@ import {
 import { prepareAvatar } from '../features/settings/prepare-avatar'
 import { profileInitials } from '../features/settings/profile-preview'
 
-const TABS = ['Profile', 'Security', 'Linked accounts', 'Notifications'] as const
+const TABS = ['Profile', 'Security'] as const
 const PANEL = 'rounded-lg border border-foreground/10 bg-surface p-4 sm:p-5'
 const INPUT = 'w-full rounded-md border border-foreground/10 bg-foreground/5 px-3 py-2 text-sm'
 const SECONDARY = 'cursor-pointer rounded-md border border-foreground/10 bg-foreground/5 px-4 py-2 text-sm hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-50'
@@ -51,7 +50,7 @@ function FieldErrorList({ errors }: { errors?: string[] }) {
   )
 }
 
-function ProfileSettingsForm({ onGoToSecurity }: { onGoToSecurity: () => void }) {
+function ProfileSettingsForm({ onGoToSecurity }: { onGoToSecurity?: () => void }) {
   const { user, setUser } = useAuth()
   const [savedUser, setSavedUser] = useState<AuthUser | null>(user)
   const [draft, setDraft] = useState<ProfileDraft>(() => draftFromUser(user))
@@ -296,9 +295,11 @@ function ProfileSettingsForm({ onGoToSecurity }: { onGoToSecurity: () => void })
               readOnly
               aria-label="Current email"
             />
-            <button type="button" className={SECONDARY} onClick={onGoToSecurity}>
-              Change email
-            </button>
+            {onGoToSecurity && (
+              <button type="button" className={SECONDARY} onClick={onGoToSecurity}>
+                Change email
+              </button>
+            )}
           </div>
         </div>
 
@@ -342,22 +343,7 @@ function ProfileSettingsForm({ onGoToSecurity }: { onGoToSecurity: () => void })
   )
 }
 
-function LinkedAccounts() {
-  return (
-    <Card>
-      <h2 className="font-medium">42 linked account</h2>
-      <div className="mt-3 flex items-center gap-3">
-        <span className="grid size-9 place-items-center rounded-full bg-info text-sm text-background" aria-hidden="true">42</span>
-        <div>
-          <p className="text-sm">42 Network</p>
-          <p className="text-xs text-muted">Account linking is not implemented on the backend.</p>
-        </div>
-      </div>
-    </Card>
-  )
-}
-
-function SecuritySettings() {
+function SecuritySettings({ readOnly = false }: { readOnly?: boolean }) {
   const { user, refreshUser } = useAuth()
 
   // Change Email state
@@ -466,6 +452,27 @@ function SecuritySettings() {
     }
   }
 
+  if (readOnly) {
+    return (
+      <section className={`${PANEL} w-full max-w-4xl sm:p-8`}>
+        <h2 className="text-xl font-medium">Security</h2>
+        <p className="mt-2 text-sm text-muted">
+          This account signs in with 42. Email and password security are managed by 42 and can’t be changed here.
+        </p>
+        <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+          <div className="rounded-md border border-foreground/10 bg-foreground/5 p-3">
+            <dt className="text-muted">Email changes</dt>
+            <dd className="mt-1">Managed by 42</dd>
+          </div>
+          <div className="rounded-md border border-foreground/10 bg-foreground/5 p-3">
+            <dt className="text-muted">Password changes</dt>
+            <dd className="mt-1">Managed by 42</dd>
+          </div>
+        </dl>
+      </section>
+    )
+  }
+
   return (
     <div className="grid max-w-4xl gap-5">
       <section className={`${PANEL} w-full sm:p-8`}>
@@ -569,17 +576,10 @@ function SecuritySettings() {
   )
 }
 
-function NotificationSettings() {
-  return (
-    <section className={PANEL}>
-      <h2 className="font-medium">Notifications</h2>
-      <p className="mt-1 text-sm text-muted">Notification preferences will be available when notification endpoints are added.</p>
-    </section>
-  )
-}
-
 export default function SettingsPage() {
   const [tab, setTab] = useState<typeof TABS[number]>('Profile')
+  const { user } = useAuth()
+  const canManageSecurity = user?.hasPassword !== false
 
   return (
     <AppShell activePage="/settings" search={
@@ -593,10 +593,8 @@ export default function SettingsPage() {
           <p className="text-sm text-muted">Manage your account</p>
         </header>
         <Tabs label="Settings views" options={TABS} value={tab} onChange={setTab} />
-        {tab === 'Profile' && <ProfileSettingsForm onGoToSecurity={() => setTab('Security')} />}
-        {tab === 'Security' && <SecuritySettings />}
-        {tab === 'Linked accounts' && <LinkedAccounts />}
-        {tab === 'Notifications' && <NotificationSettings />}
+        {tab === 'Profile' && <ProfileSettingsForm onGoToSecurity={canManageSecurity ? () => setTab('Security') : undefined} />}
+        {tab === 'Security' && <SecuritySettings readOnly={!canManageSecurity} />}
         <nav aria-label="Legal" className="flex gap-3 text-xs text-muted">
           <a href="/privacy" className="hover:underline">Privacy Policy</a>
           <a href="/terms" className="hover:underline">Terms of Service</a>

@@ -4,7 +4,7 @@ import {
   workspaceChatParamsSchema,
   messagePaginationSchema,
   createMessageSchema,
-} from "@repo/shared";
+} from "@repo/contracts";
 
 import { BadRequestError, UnauthorizedError } from "@/errors/http-errors";
 

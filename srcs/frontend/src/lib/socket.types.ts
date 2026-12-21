@@ -43,6 +43,17 @@ export interface PresenceUpdatePayload {
   isOnline: boolean
 }
 
+export interface AssistantReplyPayload {
+  id: string
+  text: string
+  toolsUsed?: string[]
+}
+
+export interface AssistantErrorPayload {
+  id: string | null
+  message: string
+}
+
 export type PresenceGetAck =
   | { success: true; data: { onlineFriendIds: string[] } }
   | { success: false; error: { code: string; message: string } }
@@ -59,6 +70,9 @@ export interface ServerToClientEvents {
   'dm:message:new': (message: ChatMessagePayload) => void
   'presence:update': (payload: PresenceUpdatePayload) => void
   'dashboard:invalidate': () => void
+  'assistant:reply': (payload: AssistantReplyPayload) => void
+  'assistant:error': (payload: AssistantErrorPayload) => void
+  'assistant:typing': (payload: { id: string }) => void
 }
 
 export interface ClientToServerEvents {
@@ -73,4 +87,5 @@ export interface ClientToServerEvents {
   'presence:get': (ack: (response: PresenceGetAck) => void) => void
   'dm:join': (conversationId: string) => void
   'dm:leave': (conversationId: string) => void
+  'assistant:message': (payload: { id: string; text: string; workspaceId: string | null }) => void
 }

@@ -5,7 +5,7 @@ node_modules/
 .env.*
 !.env.example
 /dist/
-./srcs/backend/secrets/jwt-private.pem
-
-# Ignore cookie files containing session data
-**/cookies.txt
+**secrets
+**postman
+**.vscode
+*.txt

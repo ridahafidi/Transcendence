@@ -10,10 +10,11 @@ import {
     profileUpdateSchema,
     emailUpdateSchema,
     passwordUpdateSchema
-} from '@repo/shared';
+} from '@repo/contracts';
 import {
     uploadAvatar,
     getAvatar,
+    getUserAvatar,
     deleteAvatar
 } from '@/modules/files/controllers/file.controller';
 import { uploadAvatarMiddleware } from '@/modules/users/middlewares/upload-avatar.middleware';
@@ -23,6 +24,7 @@ const userRouter = Router();
 userRouter.use(authenticate);
 
 userRouter.get('/me', getMe);
+userRouter.get('/users/:username/avatar', getUserAvatar);
 userRouter.get('/users/:username', getUserProfileByUsername);
 userRouter.patch('/me', validateRequest(profileUpdateSchema), updateMe);
 

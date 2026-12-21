@@ -1,10 +1,12 @@
 
 FROM node:26-alpine3.24
 
+ENV NODE_ENV production
+
 WORKDIR /app
 
 COPY backend/package*.json ./
-COPY shared ./shared/
+COPY contracts ./contracts/
 
 RUN npm install --install-links=true
 

@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { type FormEvent, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Button, Input } from '@/components';
-import { type LoginInput, loginSchema } from '@repo/shared';
+import { type LoginInput, loginSchema } from '@repo/contracts';
 import { useAuth } from '../context/useAuth';
 import { authApi, parseApiError } from '../api/auth.api';
 
@@ -81,7 +81,6 @@ export function SignInPage() {
                         accent-primary" />
                         keep me signed in
                     </label>
-                    <a href="#" className="whitespace-nowrap text-primary hover:underline">Forgot your password?</a>
                 </div>
             </form>
 

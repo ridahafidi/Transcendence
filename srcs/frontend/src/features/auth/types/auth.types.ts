@@ -11,6 +11,7 @@ export interface AuthUser {
     bio?: string | null;
     avatarFileId?: string | null;
     isActive?: boolean;
+    hasPassword?: boolean;
 }
 export interface AuthResponse {
     message: string;

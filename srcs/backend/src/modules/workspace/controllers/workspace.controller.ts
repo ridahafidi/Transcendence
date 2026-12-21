@@ -6,7 +6,7 @@ import {
   workspaceIdSchema,
   updateWorkspaceSchema,
   workspaceQuerySchema
-} from "@repo/shared";
+} from "@repo/contracts";
 
 export async function getWorkspaces(req: Request, res: Response) {
 

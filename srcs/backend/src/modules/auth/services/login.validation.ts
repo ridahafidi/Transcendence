@@ -1,4 +1,4 @@
-import { loginSchema } from '@repo/shared';
+import { loginSchema } from '@repo/contracts';
 
 export interface LoginValidationError {
     field: 'email' | 'password' | 'rememberMe' | 'body';

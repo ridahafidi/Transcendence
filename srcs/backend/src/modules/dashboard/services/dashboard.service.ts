@@ -1,5 +1,5 @@
 import type { DashboardResponse } from "@/modules/dashboard/types/dashboard.types";
-import type { DashboardQuery } from "@repo/shared";
+import type { DashboardQuery } from "@repo/contracts";
 import { NotFoundError } from "@/errors/http-errors";
 import * as dashboardRepository from
   "@/modules/dashboard/repositories/dashboard.repository";

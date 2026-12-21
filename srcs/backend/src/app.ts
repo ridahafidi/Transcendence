@@ -40,6 +40,8 @@ app.use(
     swaggerUi.setup(openApiDocument)
 );
 
+app.set('trust proxy', 1);
+
 app.use(sessionMiddleware);
 app.use(express.json());
 app.use(cookieParser());

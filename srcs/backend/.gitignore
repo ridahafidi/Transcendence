@@ -45,5 +45,5 @@ coverage/
 tmp/
 temp/
 
-
 src/tests/.files-api-test.json
+**/secrets/
