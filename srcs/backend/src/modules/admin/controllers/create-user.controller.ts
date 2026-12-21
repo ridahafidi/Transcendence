@@ -3,7 +3,7 @@ import {createAdminUserService} from '@/modules/admin/services/admin-user.servic
 
 export async function createAdminUserController(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-        const { username, email, password } = req.body;
+        const { username, email, password, globalRole } = req.body ?? {};
 
         if (
             typeof username !== 'string' ||
@@ -17,7 +17,7 @@ export async function createAdminUserController(req: Request, res: Response, nex
             return;
         }
 
-        const newUser = await createAdminUserService({ username, email, password });
+        const newUser = await createAdminUserService({ username, email, password, globalRole });
 
         res.status(201).json({
             message: 'User created successfully.',

@@ -8,7 +8,7 @@ Implemented features:
 
 - Retrieve all users with pagination.
 - Retrieve an individual user by ID.
-- Create new users.
+- Create accounts with a global role and promote or demote existing users.
 - Update user information.
 - Deactivate users (soft deletion).
 - Protect administrative operations through authentication and global-role authorization.
@@ -31,8 +31,9 @@ All endpoints require an authenticated administrator.
 |---|---|---|
 | GET | `/api/v1/admin/users` | Retrieve all users |
 | GET | `/api/v1/admin/users/:id` | Retrieve a user by ID |
-| POST | `/api/v1/admin/users` | Create a user |
+| POST | `/api/v1/admin/users` | Create a user with an optional global role |
 | PATCH | `/api/v1/admin/users/:id` | Update username or email |
+| PATCH | `/api/v1/admin/users/:id/role` | Promote or demote another user |
 | DELETE | `/api/v1/admin/users/:id` | Deactivate a user |
 | PATCH | `/api/v1/admin/users/:id/enable` | Enable a user |
 
@@ -141,43 +142,39 @@ Possible response:
 
 **POST** `/api/v1/admin/users`
 
-Creates a new platform user.
+Set `globalRole` to `ADMIN` or `USER`. Omitting it creates a `USER`. Public registration always creates a `USER`.
 
-Request body:
+Example request to create an administrator
 
 ```json
 {
   "username": "newuser",
   "email": "newuser@example.com",
-  "password": "StrongPassword123!"
+  "password": "StrongPassword123!",
+  "globalRole": "ADMIN"
 }
 ```
 
-Example response:
+**201 Created**
 
 ```json
 {
-  "id": "5",
-  "username": "newuser",
-  "email": "newuser@example.com",
-  "display_name": null,
-  "global_role": "USER",
-  "created_at": "2026-12-05T20:00:00.000Z",
-  "badge_color": "#AABBCC"
+  "message": "User created successfully.",
+  "user": {
+    "id": "5",
+    "username": "newuser",
+    "email": "newuser@example.com",
+    "display_name": null,
+    "global_role": "ADMIN",
+    "created_at": "2026-12-05T20:00:00.000Z",
+    "badge_color": "#AABBCC"
+  }
 }
 ```
 
-Important:
+Creation reuses the registration password check and Argon2 hashing.
 
-- Newly created users receive the `USER` global role.
-- Passwords are hashed using the existing Argon2 authentication implementation.
-- Existing registration password-compromise checks are reused.
-- Username and email uniqueness is enforced.
-- Creating a user does not automatically grant administrator privileges.
-
-Possible errors:
-
-- `400 Bad Request` — Invalid or compromised password.
+- `400 Bad Request` — Missing credentials, compromised password or invalid role.
 - `409 Conflict` — Username or email already exists.
 
 ### 3.4 Update User
@@ -248,7 +245,7 @@ Possible errors:
 - `404 Not Found` — User does not exist.
 - `409 Conflict` — Username or email already exists.
 
-**Frontend note:** Although the backend repository supports additional update fields, the current controller only exposes `username` and `email` through this endpoint.
+Use the dedicated role endpoint in Section 3.7 for promotions and demotions.
 
 ### 3.5 Deactivate User
 
@@ -331,6 +328,39 @@ Possible errors:
 - `403 Forbidden` — Administrator privileges required.
 - `404 Not Found` — User does not exist.
 
+### 3.7 Change Global Role
+
+**PATCH** `/api/v1/admin/users/:id/role`
+
+Use the target account's ID. The required `globalRole` field is case-sensitive. This changes platform access only. Workspace roles and account activation remain unchanged.
+
+Promote user 3
+
+```http
+PATCH /api/v1/admin/users/3/role
+Content-Type: application/json
+
+{"globalRole": "ADMIN"}
+```
+
+Demote the same user
+
+```http
+PATCH /api/v1/admin/users/3/role
+Content-Type: application/json
+
+{"globalRole": "USER"}
+```
+
+**200 OK** returns `message` ("User role updated successfully.") and the updated `user` object from Section 4. Read the new role from `user.global_role`. The next admin request checks the updated database role.
+
+| Status | Reason |
+|---|---|
+| 400 | Invalid ID (`INVALID_USER_ID`) or missing or invalid role (`INVALID_ROLE`) |
+| 401 | Missing or invalid session, or inactive caller |
+| 403 | Caller lacks admin privileges or is changing their own role (`CANNOT_CHANGE_OWN_ROLE`) |
+| 404 | Target account does not exist (`USER_NOT_FOUND`) |
+
 ---
 
 ## 4. User Object
@@ -362,7 +392,7 @@ The frontend can build an administration page with:
 
 - Users table.
 - Username and email columns.
-- Global role indicator.
+- Global role indicator and role selector in **Add user** and **Edit**.
 - Account status indicator.
 - Creation date.
 - Pagination controls.
@@ -391,17 +421,9 @@ Display: Deactivated.
 
 **Global role**
 
-```text
-global_role = ADMIN
-```
+**Add user** defaults to `USER`. **Edit** starts with the current role and disables the selector for your own account. The client sends `globalRole` and maps the response field `global_role` to `globalRole`.
 
-Display: Administrator.
-
-```text
-global_role = USER
-```
-
-Display: User.
+When both profile and role change, the form saves the profile first and calls `adminApi.updateUserRole(id, globalRole)` second. If the second request fails, the profile stays saved and the form displays the role error.
 
 ### Deactivation Confirmation
 
@@ -451,8 +473,8 @@ Example:
 2. All endpoints require an authenticated ADMIN account.
 3. IDs are represented as strings in API responses.
 4. Pagination is supported on the users listing endpoint.
-5. New users created by an administrator receive the `USER` role.
-6. Updating a user currently supports only `username` and `email`.
+5. Admin creation defaults to `USER` unless `globalRole` is specified.
+6. Profile edits and role changes use separate PATCH endpoints.
 7. Deactivation is a soft delete.
 8. An administrator cannot deactivate their own account.
 9. The last active administrator cannot be deactivated.
@@ -466,7 +488,8 @@ The following backend functionality has been implemented:
 
 - [x] List users.
 - [x] Retrieve user by ID.
-- [x] Create user.
+- [x] Assign a global role during creation.
+- [x] Promote and demote users and block self-role changes.
 - [x] Update username.
 - [x] Update email.
 - [x] Prevent duplicate usernames and emails.
@@ -480,6 +503,4 @@ The following backend functionality has been implemented:
 
 Manual HTTP tests were completed for listing, retrieval, creation, updating, deactivation, nonexistent users, and self-deactivation.
 
-The last-active-admin protection is implemented but has not yet been directly verified through an HTTP request.
-
-**The frontend can now integrate with the six endpoints listed in Section 2.**
+HTTP integration tests covered role assignment, promotion, demotion, invalid roles, self-role changes and concurrent attempts by two admins to demote or deactivate each other.
