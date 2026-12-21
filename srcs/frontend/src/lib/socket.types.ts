@@ -58,6 +58,7 @@ export interface ServerToClientEvents {
   'direct:message:new': (payload: DirectMessageEventPayload) => void
   'dm:message:new': (message: ChatMessagePayload) => void
   'presence:update': (payload: PresenceUpdatePayload) => void
+  'dashboard:invalidate': () => void
 }
 
 export interface ClientToServerEvents {
