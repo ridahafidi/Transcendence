@@ -1,6 +1,7 @@
 from . import config, tools, rag
 from .models import Context
 import json, logging
+from collections.abc import Iterator
 
 logger = logging.getLogger(__name__)
 
@@ -24,52 +25,87 @@ Request from the user:
 
 
 def function_result(ctx: Context, call) -> dict:
-    output = tools.run(ctx, call.name, dict(call.arguments or {}))
+    output = tools.run(ctx, call["name"], call["arguments"])
     return {
         "type": "function_result",
-        "name": call.name,
-        "call_id": call.id,
+        "name": call["name"],
+        "call_id": call["id"],
         "result": json.dumps(output, default=str),
         "is_error": "error" in output,
     }
 
 
-def run(ctx: Context, message: str) -> tuple[str, list[str]]:
+def stream_turn(state: dict, **request) -> Iterator[str]:
+    """Stream one model turn: yield text, collect the interaction id and tool calls in state."""
+    pending: dict[int, dict] = {}
+    with config.client.interactions.create(
+        model=config.GENERATION_MODEL,
+        system_instruction=config.system_instruction(),
+        tools=tools.TOOLS,
+        stream=True,
+        **request,
+    ) as stream:
+        for event in stream:
+            if event.event_type in ("interaction.created", "interaction.completed"):
+                state["id"] = event.interaction.id
+            elif event.event_type == "step.start" and event.step.type == "function_call":
+                pending[event.index] = {
+                    "id": event.step.id,
+                    "name": event.step.name,
+                    "arguments": dict(event.step.arguments or {}),
+                    "json": "",
+                }
+            elif event.event_type == "step.delta":
+                if event.delta.type == "text":
+                    yield event.delta.text
+                elif event.delta.type == "arguments_delta":
+                    pending[event.index]["json"] += event.delta.arguments or ""
+            elif event.event_type == "error":
+                raise RuntimeError(f"Generation stream failed: {event.error}")
+
+    # Arguments arrive as JSON fragments; parse only once the turn is complete.
+    for call in pending.values():
+        if call["json"]:
+            call["arguments"] = json.loads(call["json"])
+    state["calls"] = list(pending.values())
+
+
+def run(ctx: Context, message: str) -> Iterator[dict]:
+    """Yield {"type": "delta"} events, then one {"type": "done"} with the full reply."""
     chunks = rag.retrieve(ctx, message) if ctx.workspace_id is not None else []
     used: list[str] = []
+    answer = ""
 
     logger.info(
         "Starting assistant interaction for user %i in workspace %s with %d context chunk(s)",
         ctx.user_id, ctx.workspace_id, len(chunks),
     )
 
-    interaction = config.client.interactions.create(
-        input=build_input(message, chunks),
-        model=config.GENERATION_MODEL,
-        system_instruction=config.system_instruction(),
-        tools=tools.TOOLS,
-    )
+    request: dict = {"input": build_input(message, chunks)}
 
-    for round_number in range(config.MAX_TOOL_ROUNDS):
-        calls = [
-            step
-            for step in (interaction.steps or [])
-            if step.type == "function_call"
-        ]
+    for round_number in range(config.MAX_TOOL_ROUNDS + 1):
+        state: dict = {}
+        separator = "\n\n" if answer else ""
+        for text in stream_turn(state, **request):
+            if not text:
+                continue
+            text, separator = separator + text, ""
+            answer += text
+            yield {"type": "delta", "text": text}
+
+        calls = state["calls"]
         if not calls:
-            answer = interaction.output_text or config.FALLBACK
             logger.info("Assistant interaction completed after %d tool round(s)", round_number)
-            return answer, used
+            break
+        if round_number == config.MAX_TOOL_ROUNDS:
+            logger.info("Assistant interaction reached the %d tool round limit", config.MAX_TOOL_ROUNDS)
+            break
+
         logger.info("Executing %d function call(s) in round %d", len(calls), round_number + 1)
-        used += [c.name for c in calls]
-        results = [function_result(ctx, c) for c in calls]
-        interaction = config.client.interactions.create(
-            input=results,
-            model=config.GENERATION_MODEL,
-            system_instruction=config.system_instruction(),
-            previous_interaction_id=interaction.id,
-            tools=tools.TOOLS,
-        )
-    answer = interaction.output_text or config.FALLBACK
-    logger.info("Assistant interaction reached the %d tool round limit", config.MAX_TOOL_ROUNDS)
-    return answer, used
+        used += [c["name"] for c in calls]
+        request = {
+            "input": [function_result(ctx, c) for c in calls],
+            "previous_interaction_id": state["id"],
+        }
+
+    yield {"type": "done", "reply": answer or config.FALLBACK, "tools_used": used}

@@ -6,11 +6,21 @@ export interface AssistantReply {
     toolsUsed: string[];
 }
 
+export class AssistantRateLimitError extends Error {
+    readonly retryAfterSeconds: number;
+
+    constructor(retryAfterSeconds: number) {
+        super('Assistant rate limit exceeded');
+        this.retryAfterSeconds = retryAfterSeconds;
+    }
+}
+
 interface AskAssistantInput {
     userId: string;
     workspaceId: string | null;
     message: string;
     accessToken: string;
+    onDelta: (text: string) => void;
 }
 
 export async function askAssistant(input: AskAssistantInput): Promise<AssistantReply> {
@@ -29,17 +39,41 @@ export async function askAssistant(input: AskAssistantInput): Promise<AssistantR
         signal: AbortSignal.timeout(ASSISTANT_TIMEOUT_MS),
     });
 
-    if (!response.ok) {
+    if (response.status === 429) {
+        throw new AssistantRateLimitError(Number(response.headers.get('Retry-After')) || 60);
+    }
+    if (!response.ok || !response.body) {
         throw new Error(`Assistant responded with HTTP ${response.status}`);
     }
 
-    const data = (await response.json()) as { reply?: unknown; tools_used?: unknown };
-    if (typeof data.reply !== 'string') {
-        throw new Error('Assistant returned an unexpected response');
+    // The body is newline-delimited JSON; a network chunk can end mid-line.
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for await (const chunk of response.body) {
+        buffer += decoder.decode(chunk, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const line of lines) {
+            const event = JSON.parse(line) as {
+                type?: string;
+                text?: unknown;
+                reply?: unknown;
+                tools_used?: unknown;
+            };
+
+            if (event.type === 'delta' && typeof event.text === 'string') {
+                input.onDelta(event.text);
+            } else if (event.type === 'done' && typeof event.reply === 'string') {
+                return {
+                    reply: event.reply,
+                    toolsUsed: Array.isArray(event.tools_used) ? event.tools_used.map(String) : [],
+                };
+            } else {
+                throw new Error('Assistant failed while generating the reply');
+            }
+        }
     }
 
-    return {
-        reply: data.reply,
-        toolsUsed: Array.isArray(data.tools_used) ? data.tools_used.map(String) : [],
-    };
+    throw new Error('Assistant stream ended early');
 }

@@ -3,7 +3,7 @@ import { parseCookie } from "cookie";
 import type { AppSocket } from "@/realtime/socket.types";
 
 import { getMemberRole } from "@/modules/workspace/repositories/members.repository";
-import { askAssistant } from "@/modules/assistant/assistant.service";
+import { askAssistant, AssistantRateLimitError } from "@/modules/assistant/assistant.service";
 
 const MAX_MESSAGE_LENGTH = 4000;
 
@@ -92,6 +92,9 @@ export function registerAssistantHandlers(socket: AppSocket): void {
         workspaceId: request.workspaceId,
         message: request.text,
         accessToken,
+        onDelta: (text) => {
+          socket.emit("assistant:chunk", { id: request.id, text });
+        },
       });
 
       socket.emit("assistant:reply", {
@@ -100,6 +103,14 @@ export function registerAssistantHandlers(socket: AppSocket): void {
         toolsUsed: result.toolsUsed,
       });
     } catch (error) {
+      if (error instanceof AssistantRateLimitError) {
+        socket.emit("assistant:error", {
+          id: request.id,
+          message: `Too many messages. Try again in ${error.retryAfterSeconds} s.`,
+        });
+        return;
+      }
+
       console.error("[Socket.IO] Assistant request failed", error);
 
       socket.emit("assistant:error", {
