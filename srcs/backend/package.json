@@ -8,7 +8,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "check": "tsx --noEmit",
+    "check": "tsc --noEmit",
     "migrate": "tsx src/db/migrate.ts",
     "start:docker": "npm run migrate && tsx src/server.ts",
     "seed": "tsx src/db/seed.ts",
