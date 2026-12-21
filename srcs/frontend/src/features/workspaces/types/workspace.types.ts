@@ -6,6 +6,7 @@ export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
 
 export interface WorkspaceMemberSummary {
   id: string
+  username?: string
   name: string
   badgeColor: string
 }
@@ -93,6 +94,12 @@ export interface AddWorkspaceMemberPayload {
 
 export interface UpdateWorkspaceMemberRolePayload {
   role: AssignableWorkspaceRole
+}
+
+export interface TransferOwnershipResult {
+  previousOwnerId: string
+  newOwnerId: string
+  formerOwnerRole: WorkspaceMemberRole
 }
 
 export interface CreateTaskPayload {

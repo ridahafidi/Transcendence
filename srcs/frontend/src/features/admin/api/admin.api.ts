@@ -108,4 +108,16 @@ export const adminApi = {
     )
     return data
   },
+
+  async enableUser(
+    userId: string,
+  ): Promise<{ message: string; user: AdminUserRecord }> {
+    const { data } = await api.patch<{ message: string; user: RawAdminUser }>(
+      `/admin/users/${encodeURIComponent(userId)}/enable`,
+    )
+    return {
+      message: data.message,
+      user: normalizeAdminUser(data.user),
+    }
+  },
 }

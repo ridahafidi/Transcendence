@@ -66,9 +66,11 @@ export interface ServerToClientEvents {
   'message:new': (message: ChatMessagePayload) => void
   'workspace:message:new': (message: ChatMessagePayload) => void
   'workspace:access_revoked': (payload: { workspaceId: string }) => void
+  'workspace:member_roles_changed': (payload: { workspaceId: string }) => void
   'direct:message:new': (payload: DirectMessageEventPayload) => void
   'dm:message:new': (message: ChatMessagePayload) => void
   'presence:update': (payload: PresenceUpdatePayload) => void
+  'dashboard:invalidate': () => void
   'assistant:reply': (payload: AssistantReplyPayload) => void
   'assistant:error': (payload: AssistantErrorPayload) => void
   'assistant:typing': (payload: { id: string }) => void

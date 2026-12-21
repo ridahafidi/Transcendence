@@ -18,6 +18,7 @@ import { Modal } from '../components/Modal'
 import { parseApiError } from '@/features/auth/api/auth.api'
 import { useAuth } from '@/features/auth/context/useAuth'
 import { friendshipsApi } from '@/features/friends/api/friendships.api'
+import { getUserAvatarUrl } from '@/features/profile/api/profile.api'
 import { usePresence } from '@/features/realtime/hooks/usePresence'
 import type {
   FriendRequestItem,
@@ -84,6 +85,7 @@ function deterministicBadgeColor(seed: string): string {
 function PersonCard({
   username,
   displayName,
+  avatarFileId,
   badgeColor,
   subtitle,
   online,
@@ -91,6 +93,7 @@ function PersonCard({
 }: {
   username: string
   displayName: string | null
+  avatarFileId?: string | null
   badgeColor?: string | null
   subtitle?: string
   online?: boolean
@@ -103,6 +106,7 @@ function PersonCard({
         <span className="relative shrink-0">
           <Avatar
             initials={profileInitials(label)}
+            src={getUserAvatarUrl(username, avatarFileId)}
             badgeColor={badgeColor || deterministicBadgeColor(username)}
             className="size-9 text-xs"
           />
@@ -698,6 +702,7 @@ export default function FriendsPage() {
                   <PersonCard
                     username={lookupResult.username}
                     displayName={lookupResult.displayName}
+                    avatarFileId={lookupResult.avatarFileId}
                     badgeColor={lookupResult.badgeColor}
                     subtitle={lookupResult.bio || undefined}
                   >
@@ -752,6 +757,7 @@ export default function FriendsPage() {
                     key={friend.id}
                     username={friend.username}
                     displayName={friend.displayName}
+                    avatarFileId={friend.avatarFileId}
                     badgeColor={friend.badgeColor}
                     online={isOnline(friend.id)}
                   >
@@ -796,6 +802,7 @@ export default function FriendsPage() {
                       key={request.friendshipId || request.id}
                       username={request.username}
                       displayName={request.displayName}
+                      avatarFileId={request.avatarFileId}
                       badgeColor={request.badgeColor}
                       subtitle="Wants to connect"
                     >
@@ -837,6 +844,7 @@ export default function FriendsPage() {
                       key={request.friendshipId || request.id}
                       username={request.username}
                       displayName={request.displayName}
+                      avatarFileId={request.avatarFileId}
                       badgeColor={request.badgeColor}
                       subtitle="Pending approval"
                     >
@@ -927,6 +935,7 @@ export default function FriendsPage() {
               <PersonCard
                 username={lookupResult.username}
                 displayName={lookupResult.displayName}
+                avatarFileId={lookupResult.avatarFileId}
                 badgeColor={lookupResult.badgeColor}
                 subtitle={lookupResult.bio || undefined}
               >

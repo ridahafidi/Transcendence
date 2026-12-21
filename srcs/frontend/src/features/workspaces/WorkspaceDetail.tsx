@@ -4,6 +4,10 @@ import { Link } from 'react-router'
 import { AlertTriangle, ArrowLeft, Calendar, Pencil, RefreshCw, Trash2, X } from 'lucide-react'
 import { useAuth } from '@/features/auth/context/useAuth'
 import { parseApiError } from '@/features/auth/api/auth.api'
+import { getAvatarByUsernameUrl } from '@/features/profile/api/profile.api'
+import { useSocket } from '@/features/realtime/context/useSocket'
+import { Avatar } from '../../components/Avatar'
+import { profileInitials } from '../settings/profile-preview'
 import { Modal } from '../../components/Modal'
 import { ProgressBar } from '../../components/ProgressBar'
 import { Select } from '../../components/Select'
@@ -63,6 +67,7 @@ const PRIORITY_COLORS: Record<TaskPriority, string> = {
 function toMemberSummaries(members: WorkspaceMember[]): WorkspaceMemberSummary[] {
   return members.map((member) => ({
     id: member.id,
+    username: member.username,
     name: member.displayName || member.username,
     badgeColor: member.badgeColor,
   }))
@@ -136,6 +141,7 @@ export default function WorkspaceDetail({
   ) => void
 }) {
   const { user } = useAuth()
+  const { socket } = useSocket()
   const [view, setView] = useState<typeof VIEWS[number]>('Tasks')
   const [, setTabs] = useState<{ activity: WorkspaceActivity[] }>({ activity: [] })
 
@@ -162,7 +168,6 @@ export default function WorkspaceDetail({
 
   const workspaceDescription = workspace.description ?? ''
 
-  // Edit / delete workspace state
   const [editName, setEditName] = useState(workspace.name)
   const [editDescription, setEditDescription] = useState(workspace.description ?? '')
   const [editError, setEditError] = useState<string | null>(null)
@@ -172,10 +177,6 @@ export default function WorkspaceDetail({
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const deleteWorkspaceDialog = useRef<HTMLDialogElement>(null)
-
-  const addActivity = useCallback((text: string, detail: string) => {
-    setTabs((current) => ({ ...current, activity: [{ day: 'Today', text, detail }, ...current.activity] }))
-  }, [])
 
   const syncStats = useCallback(
     (nextTasks: WorkspaceTask[]) => {
@@ -245,19 +246,32 @@ export default function WorkspaceDetail({
   }, [workspace.id, tasksReloadKey, syncStats])
 
   const reloadMembers = useCallback(
-    async (activity?: string) => {
+    async () => {
       try {
         const list = await workspacesApi.getMembers(workspace.id)
         setMembers(list)
         setMembersError(null)
         onMembersSynced?.(workspace.id, toMemberSummaries(list))
-        if (activity) addActivity(activity, 'Membership changed')
       } catch (err) {
         setMembersError(parseApiError(err).message)
       }
     },
-    [workspace.id, onMembersSynced, addActivity],
+    [workspace.id, onMembersSynced],
   )
+  useEffect(() => {
+    const targetWorkspaceId = String(workspace.id)
+
+    function handleMemberRolesChanged(payload: { workspaceId: string }) {
+      if (String(payload.workspaceId) === targetWorkspaceId) {
+        void reloadMembers()
+      }
+    }
+
+    socket.on('workspace:member_roles_changed', handleMemberRolesChanged)
+    return () => {
+      socket.off('workspace:member_roles_changed', handleMemberRolesChanged)
+    }
+  }, [socket, workspace.id, reloadMembers])
 
   const refreshTasksAndModal = useCallback(async () => {
     setTasksLoading(true)
@@ -328,7 +342,6 @@ export default function WorkspaceDetail({
     try {
       const updated = await workspacesApi.updateWorkspace(workspace.id, payload)
       onWorkspaceUpdated?.(updated)
-      addActivity('You updated workspace details', 'Workspace updated')
       editDialog.current?.close()
     } catch (err) {
       setEditError(parseApiError(err).message)
@@ -383,10 +396,9 @@ export default function WorkspaceDetail({
     const nextTasks = [created, ...tasks]
     setTasks(nextTasks)
     syncStats(nextTasks)
-    addActivity(`You created "${created.title}"`, 'Task added')
   }
 
-  async function applyTaskUpdate(payload: UpdateTaskPayload, activityText: string) {
+  async function applyTaskUpdate(payload: UpdateTaskPayload) {
     if (!selectedTask || isUpdatingTask) return
 
     setTaskActionError(null)
@@ -398,7 +410,6 @@ export default function WorkspaceDetail({
       setTasks(nextTasks)
       setTaskDraft(draftFromTask(updated))
       syncStats(nextTasks)
-      addActivity(activityText, 'Task updated')
     } catch (err) {
       const parsed = parseApiError(err)
       setTaskActionError(parsed.message)
@@ -455,15 +466,12 @@ export default function WorkspaceDetail({
       return
     }
 
-    await applyTaskUpdate(payload, `You updated "${trimmedTitle}"`)
+    await applyTaskUpdate(payload)
   }
 
   async function handleMoveTask(status: TaskStatus) {
     if (!selectedTask || selectedTask.status === status || isUpdatingTask) return
-    await applyTaskUpdate(
-      { status, version: selectedTask.version },
-      `You moved "${selectedTask.title}" to ${STATUS_LABELS[status]}`,
-    )
+    await applyTaskUpdate({ status, version: selectedTask.version })
   }
 
   async function handleDeleteTask() {
@@ -476,7 +484,6 @@ export default function WorkspaceDetail({
       const nextTasks = tasks.filter((item) => item.id !== selectedTask.id)
       setTasks(nextTasks)
       syncStats(nextTasks)
-      addActivity(`You deleted "${selectedTask.title}"`, 'Task deleted')
       setConfirmingTaskDelete(false)
       setSelectedTaskId(null)
       setTaskDraft(null)
@@ -617,10 +624,29 @@ export default function WorkspaceDetail({
                               <span className={PRIORITY_COLORS[task.priority]}>
                                 {PRIORITY_LABELS[task.priority]}
                               </span>
-                              <span className="text-muted">
-                                {task.assignee
-                                  ? task.assignee.displayName || `@${task.assignee.username}`
-                                  : 'Unassigned'}
+                              <span className="inline-flex items-center gap-1.5 text-muted">
+                                {task.assignee ? (
+                                  <>
+                                    <Avatar
+                                      initials={profileInitials(
+                                        task.assignee.displayName || task.assignee.username,
+                                      )}
+                                      src={getAvatarByUsernameUrl(
+                                        task.assignee.username,
+                                        user?.username === task.assignee.username
+                                          ? user?.avatarFileId
+                                          : undefined,
+                                      )}
+                                      badgeColor={task.assignee.badgeColor || '#6366F1'}
+                                      className="size-5 text-[9px]"
+                                    />
+                                    <span>
+                                      {task.assignee.displayName || `@${task.assignee.username}`}
+                                    </span>
+                                  </>
+                                ) : (
+                                  'Unassigned'
+                                )}
                               </span>
                             </span>
                             {task.dueDate && (
@@ -649,7 +675,6 @@ export default function WorkspaceDetail({
           description={workspaceDescription}
           memberCount={memberCount}
           onFiles={() => setView('Files')}
-          onMessageSent={() => addActivity('You sent a message', 'Chat')}
         />
       )}
       {view === 'Files' && (
@@ -658,7 +683,6 @@ export default function WorkspaceDetail({
           name={workspace.name}
           members={members}
           currentUserId={user?.id}
-          onActivity={addActivity}
         />
       )}
       {view === 'Members' && (
@@ -673,11 +697,10 @@ export default function WorkspaceDetail({
             setMembersReloadKey((prev) => prev + 1)
           }}
           onMembersReload={reloadMembers}
-          onMembersChange={(nextMembers, activity) => {
+          onMembersChange={(nextMembers) => {
             setMembers(nextMembers)
             onMembersSynced?.(workspace.id, toMemberSummaries(nextMembers))
             setTasksReloadKey((prev) => prev + 1)
-            addActivity(activity, 'Membership changed')
           }}
         />
       )}

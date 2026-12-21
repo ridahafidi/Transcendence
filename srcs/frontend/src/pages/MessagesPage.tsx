@@ -7,6 +7,7 @@ import { Avatar } from '../components/Avatar'
 import { parseApiError } from '@/features/auth/api/auth.api'
 import { useAuth } from '@/features/auth/context/useAuth'
 import { friendshipsApi } from '@/features/friends/api/friendships.api'
+import { getUserAvatarUrl } from '@/features/profile/api/profile.api'
 import type { FriendUser } from '@/features/friends/types/friendships.types'
 import {
   directChatApi,
@@ -85,6 +86,7 @@ function FriendAvatar({
     <span className="relative shrink-0">
       <Avatar
         initials={profileInitials(label)}
+        src={getUserAvatarUrl(friend.username, friend.avatarFileId)}
         badgeColor={friend.badgeColor || deterministicBadgeColor(friend.username)}
         className="size-9 text-xs"
       />

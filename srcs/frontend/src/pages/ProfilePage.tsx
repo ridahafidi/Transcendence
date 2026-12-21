@@ -7,6 +7,7 @@ import { Avatar } from '../components/Avatar'
 import { useAuth } from '@/features/auth/context/useAuth'
 import {
   getAvatarUrl,
+  getUserAvatarUrl,
   profileApi,
   type PublicUserProfile,
 } from '@/features/profile/api/profile.api'
@@ -289,8 +290,9 @@ export default function ProfilePage() {
   }
 
   const displayName = profile.displayName || profile.username
-  // /api/v1/me/avatar only serves the authenticated user's own avatar
-  const avatarSrc = isOwnProfile ? getAvatarUrl(profile.avatarFileId) : undefined
+  const avatarSrc = isOwnProfile
+    ? getAvatarUrl(profile.avatarFileId)
+    : getUserAvatarUrl(profile.username, profile.avatarFileId)
   const email = 'email' in profile ? profile.email : null
   const isActive = 'isActive' in profile ? profile.isActive : undefined
 

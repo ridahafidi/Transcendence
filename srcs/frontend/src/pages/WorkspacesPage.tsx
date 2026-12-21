@@ -4,8 +4,11 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ProgressBar } from '../components/ProgressBar'
 import { Pagination } from '../components/Pagination'
 import AppShell from '../components/AppShell'
+import { Avatar } from '../components/Avatar'
 import WorkspaceDetail from '../features/workspaces/WorkspaceDetail'
 import { calculateTaskProgress, workspacesApi } from '../features/workspaces/api/workspaces.api'
+import { getAvatarByUsernameUrl } from '../features/profile/api/profile.api'
+import { useAuth } from '../features/auth/context/useAuth'
 import type {
   UpdatedWorkspaceResult,
   WorkspaceFilter,
@@ -27,7 +30,15 @@ function memberInitials(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }
 
-function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
+function WorkspaceCard({
+  workspace,
+  currentUserUsername,
+  currentUserAvatarId,
+}: {
+  workspace: WorkspaceItem
+  currentUserUsername?: string
+  currentUserAvatarId?: string | null
+}) {
   const {
     id,
     name,
@@ -60,16 +71,22 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
         <div className="mt-3"><ProgressBar value={percent} label={`${name} task progress`} /></div>
         <div className="mt-3 flex items-center justify-between gap-2">
           <ul className="flex min-h-8 -space-x-2" aria-label="Workspace members" role="list">
-            {members.map((member) => (
-              <li
-                key={member.id}
-                title={member.name}
-                style={{ backgroundColor: member.badgeColor || '#6366F1' }}
-                className="grid size-8 place-items-center rounded-full border border-surface text-xs text-background"
-              >
-                {memberInitials(member.name)}
-              </li>
-            ))}
+            {members.map((member) => {
+              const avatarVersion =
+                currentUserUsername && member.username === currentUserUsername
+                  ? currentUserAvatarId
+                  : undefined
+              return (
+                <li key={member.id} title={member.name} className="shrink-0">
+                  <Avatar
+                    initials={memberInitials(member.name)}
+                    src={getAvatarByUsernameUrl(member.username, avatarVersion)}
+                    badgeColor={member.badgeColor || '#6366F1'}
+                    className="size-8 border border-surface text-xs"
+                  />
+                </li>
+              )
+            })}
           </ul>
           <span className="text-xs text-muted">{percent}%</span>
         </div>
@@ -81,6 +98,7 @@ function WorkspaceCard({ workspace }: { workspace: WorkspaceItem }) {
 export default function WorkspacesPage() {
   const { workspaceId } = useParams()
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [workspaces, setWorkspaces] = useState<WorkspaceItem[]>([])
   const [detailState, setDetailState] = useState<{
     id: string
@@ -146,34 +164,55 @@ export default function WorkspacesPage() {
 
         if (res.workspaces.length === 0) return
 
-        const taskResults = await Promise.allSettled(
+        const enrichResults = await Promise.allSettled(
           res.workspaces.map(async (ws) => {
-            const tasks = await workspacesApi.getTasks(ws.id, controller.signal)
-            return { id: ws.id, ...calculateTaskProgress(tasks) }
+            const [tasksRes, membersRes] = await Promise.allSettled([
+              workspacesApi.getTasks(ws.id, controller.signal),
+              workspacesApi.getMembers(ws.id, controller.signal),
+            ])
+            const stats =
+              tasksRes.status === 'fulfilled' ? calculateTaskProgress(tasksRes.value) : null
+            const memberSummaries: WorkspaceMemberSummary[] | null =
+              membersRes.status === 'fulfilled'
+                ? membersRes.value.map((member) => ({
+                    id: member.id,
+                    username: member.username,
+                    name: member.displayName || member.username,
+                    badgeColor: member.badgeColor,
+                  }))
+                : null
+            return { id: ws.id, stats, members: memberSummaries }
           }),
         )
 
         if (!active || controller.signal.aborted) return
 
-        const statsById = new Map<
+        const enrichById = new Map<
           string,
-          { taskCount: number; doneTaskCount: number; progressPercentage: number }
+          {
+            stats: { taskCount: number; doneTaskCount: number; progressPercentage: number } | null
+            members: WorkspaceMemberSummary[] | null
+          }
         >()
-        for (const result of taskResults) {
+        for (const result of enrichResults) {
           if (result.status === 'fulfilled') {
-            statsById.set(result.value.id, {
-              taskCount: result.value.taskCount,
-              doneTaskCount: result.value.doneTaskCount,
-              progressPercentage: result.value.progressPercentage,
+            enrichById.set(result.value.id, {
+              stats: result.value.stats,
+              members: result.value.members,
             })
           }
         }
 
-        if (statsById.size > 0) {
+        if (enrichById.size > 0) {
           setWorkspaces((current) =>
             current.map((ws) => {
-              const stats = statsById.get(ws.id)
-              return stats ? { ...ws, ...stats } : ws
+              const enriched = enrichById.get(ws.id)
+              if (!enriched) return ws
+              return {
+                ...ws,
+                ...(enriched.stats ?? {}),
+                ...(enriched.members ? { members: enriched.members } : {}),
+              }
             }),
           )
         }
@@ -456,7 +495,14 @@ export default function WorkspacesPage() {
           ) : visibleWorkspaces.length > 0 ? (
             <>
               <ul className="grid gap-3 min-[500px]:grid-cols-2 md:grid-cols-3 lg:gap-5" role="list">
-                {visibleWorkspaces.map((workspace) => <WorkspaceCard key={workspace.id} workspace={workspace} />)}
+                {visibleWorkspaces.map((workspace) => (
+                  <WorkspaceCard
+                    key={workspace.id}
+                    workspace={workspace}
+                    currentUserUsername={user?.username}
+                    currentUserAvatarId={user?.avatarFileId}
+                  />
+                ))}
               </ul>
               {totalPages !== undefined ? (
                 <Pagination
