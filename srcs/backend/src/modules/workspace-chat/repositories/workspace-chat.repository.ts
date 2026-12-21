@@ -63,7 +63,7 @@ export async function getWorkspaceMessages(
     [conversationId, userId, before ?? null, limit],
   );
 
-  return result.rows.map((row: any) => ({
+  return result.rows.map((row: WorkspaceMessageRow) => ({
     ...row,
     createdAt: row.createdAt.toISOString(),
   }));
@@ -121,4 +121,19 @@ export async function createWorkspaceMessage(
     ...row,
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+export async function getWorkspaceMemberIds(workspaceId: string, senderId: string): Promise<string[]> {
+
+  const result = await pool.query<{ userId: string }>(
+    `
+      SELECT user_id::TEXT AS "userId"
+      FROM workspace_members
+      WHERE workspace_id = $1
+        AND user_id != $2
+    `,
+    [workspaceId, senderId]
+  );
+
+  return result.rows.map((row) => row.userId);
 }

@@ -1,14 +1,14 @@
 
 FROM node:26-alpine3.24
 
-ENV NODE_ENV production
+ENV NODE_ENV=production
 
 WORKDIR /app
 
 COPY backend/package*.json ./
-COPY contracts ./contracts/
+COPY contracts contracts/
 
-RUN npm install --install-links=true
+RUN npm ci --install-links=true
 
 COPY backend/src ./src/
 COPY backend/tsconfig.json ./tsconfig.json

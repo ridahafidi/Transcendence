@@ -18,6 +18,7 @@ export async function askAssistant(input: AskAssistantInput): Promise<AssistantR
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            'X-Internal-Token': process.env.ASSISTANT_INTERNAL_TOKEN ?? '',
             Cookie: `access_token=${input.accessToken}`,
         },
         body: JSON.stringify({
