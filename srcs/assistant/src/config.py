@@ -8,6 +8,9 @@ EMBEDDING_MODEL = os.environ["EMBEDDING_MODEL"]
 GENERATION_MODEL = os.environ["GENERATION_MODEL"]
 EXPRESS_INTERNAL_URL = os.environ["EXPRESS_INTERNAL_URL"]
 
+RATE_LIMIT_REQUESTS = int(os.environ.get("ASSISTANT_RATE_LIMIT", "10"))
+RATE_LIMIT_WINDOW = int(os.environ.get("ASSISTANT_RATE_WINDOW_SECONDS", "60"))
+
 DATABASE_URL = psycopg.conninfo.make_conninfo(
     password=os.environ["POSTGRES_PASSWORD"],
     user=os.environ["POSTGRES_USER"],

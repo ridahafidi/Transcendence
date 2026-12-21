@@ -3,7 +3,7 @@ import type { FormEvent, KeyboardEvent } from 'react'
 import { useMatch } from 'react-router'
 import { Bot, MessageCircle, Send, X } from 'lucide-react'
 import { useSocket } from '@/features/realtime/context/useSocket'
-import type { AssistantErrorPayload, AssistantReplyPayload } from '@/lib/socket.types'
+import type { AssistantChunkPayload, AssistantErrorPayload, AssistantReplyPayload } from '@/lib/socket.types'
 
 type Message = {
   id: string
@@ -22,6 +22,8 @@ export default function ChatAssistant() {
   const [draft, setDraft] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
   const [isWaiting, setIsWaiting] = useState(false)
+  const [partial, setPartial] = useState('')
+  const partialRef = useRef('')
   const { socket, isConnected } = useSocket()
   const pendingIdRef = useRef<string | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -35,14 +37,28 @@ export default function ChatAssistant() {
   useEffect(() => {
     function finishPending() {
       pendingIdRef.current = null
+      partialRef.current = ''
+      setPartial('')
       setIsWaiting(false)
     }
 
+    // Keep whatever was already on screen when a stream fails.
+    function failPending(message: string) {
+      const received = partialRef.current
+      finishPending()
+      if (received) addMessage('assistant', received)
+      addMessage('error', message)
+    }
+
+    function onChunk({ id, text }: AssistantChunkPayload) {
+      if (id !== pendingIdRef.current) return
+      partialRef.current += text
+      setPartial(partialRef.current)
+    }
 
     function onDisconnect() {
       if (pendingIdRef.current) {
-        finishPending()
-        addMessage('error', 'Connection lost. Please send your message again.')
+        failPending('Connection lost. Please send your message again.')
       }
     }
 
@@ -54,16 +70,17 @@ export default function ChatAssistant() {
 
     function onError({ id, message }: AssistantErrorPayload) {
       if (id !== null && id !== pendingIdRef.current) return
-      finishPending()
-      addMessage('error', message)
+      failPending(message)
     }
 
     socket.on('disconnect', onDisconnect)
+    socket.on('assistant:chunk', onChunk)
     socket.on('assistant:reply', onReply)
     socket.on('assistant:error', onError)
 
     return () => {
       socket.off('disconnect', onDisconnect)
+      socket.off('assistant:chunk', onChunk)
       socket.off('assistant:reply', onReply)
       socket.off('assistant:error', onError)
     }
@@ -71,7 +88,7 @@ export default function ChatAssistant() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' })
-  }, [messages, isWaiting, isOpen])
+  }, [messages, partial, isWaiting, isOpen])
 
   function send() {
     const text = draft.trim()
@@ -133,7 +150,12 @@ export default function ChatAssistant() {
                 {text}
               </p>
             ))}
-            {isWaiting && (
+            {partial && (
+              <p aria-hidden="true" className={`w-fit max-w-[90%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap wrap-break-word ${MESSAGE_STYLES.assistant}`}>
+                {partial}
+              </p>
+            )}
+            {isWaiting && !partial && (
               <p className="w-fit rounded-lg rounded-tl-sm bg-foreground/5 px-3 py-2 text-sm text-muted">
                 Thinking…
               </p>

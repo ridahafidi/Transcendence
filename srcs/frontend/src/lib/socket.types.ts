@@ -49,6 +49,11 @@ export interface AssistantReplyPayload {
   toolsUsed?: string[]
 }
 
+export interface AssistantChunkPayload {
+  id: string
+  text: string
+}
+
 export interface AssistantErrorPayload {
   id: string | null
   message: string
@@ -71,6 +76,7 @@ export interface ServerToClientEvents {
   'dm:message:new': (message: ChatMessagePayload) => void
   'presence:update': (payload: PresenceUpdatePayload) => void
   'dashboard:invalidate': () => void
+  'assistant:chunk': (payload: AssistantChunkPayload) => void
   'assistant:reply': (payload: AssistantReplyPayload) => void
   'assistant:error': (payload: AssistantErrorPayload) => void
   'assistant:typing': (payload: { id: string }) => void

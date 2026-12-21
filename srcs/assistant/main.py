@@ -1,10 +1,12 @@
 from contextlib import asynccontextmanager
-import threading, logging
+import json, threading, logging
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 from src import agent, config, worker
 from src.models import ChatRequest, Context
+from src.rate_limit import RateLimiter
 
 
 logger = logging.getLogger(__name__)
@@ -17,6 +19,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+limiter = RateLimiter(config.RATE_LIMIT_REQUESTS, config.RATE_LIMIT_WINDOW)
 
 
 @app.get("/live")
@@ -37,21 +40,29 @@ def health() -> dict:
 
 
 @app.post("/chat")
-def chat(req: ChatRequest, request: Request) -> dict:
-    try:
-        reply, used = agent.run(
-            Context(user_id=req.user_id,
-                    workspace_id=req.workspace_id,
-                    cookie_header=request.headers.get("cookie")
-            ),
-            req.message
-        )
-    except Exception as e:
-        logger.exception("Assistant request failed")
+def chat(req: ChatRequest, request: Request) -> StreamingResponse:
+    retry_after = limiter.check(req.user_id)
+    if retry_after:
         raise HTTPException(
-        status_code=502, detail="Assistant could not process the request"
-        ) from e
+            status_code=429,
+            detail="Too many requests",
+            headers={"Retry-After": str(retry_after)},
+        )
 
-    
+    ctx = Context(
+        user_id=req.user_id,
+        workspace_id=req.workspace_id,
+        cookie_header=request.headers.get("cookie"),
+    )
 
-    return {"reply": reply, "tools_used": used}
+    # One JSON object per line. The status is already 200 once streaming starts,
+    # so later failures are reported as an "error" line.
+    def events():
+        try:
+            for event in agent.run(ctx, req.message):
+                yield json.dumps(event) + "\n"
+        except Exception:
+            logger.exception("Assistant request failed")
+            yield json.dumps({"type": "error"}) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")
