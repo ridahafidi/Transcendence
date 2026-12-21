@@ -53,7 +53,7 @@ export interface WorkspaceItem {
 }
 
 export type WorkspaceSort = 'recent' | 'name' | 'tasks'
-export type WorkspaceFilter = 'all' | 'with-tasks' | 'without-tasks'
+export type WorkspaceFilter = 'all' | 'with_tasks' | 'without_tasks'
 
 export interface GetWorkspacesParams {
   sort?: WorkspaceSort

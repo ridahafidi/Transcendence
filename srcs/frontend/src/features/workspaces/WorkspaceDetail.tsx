@@ -371,7 +371,6 @@ export default function WorkspaceDetail({
     }
   }
 
-  // Task CRUD handlers
   const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null
   const previousStatus: TaskStatus = selectedTask?.status === 'DONE' ? 'IN_PROGRESS' : 'TODO'
   const nextStatus: TaskStatus = selectedTask?.status === 'TODO' ? 'IN_PROGRESS' : 'DONE'

@@ -261,7 +261,7 @@ export default function WorkspacesPage() {
   const query = search.trim().toLowerCase()
   const visibleWorkspaces = workspaces.filter(({ name, description, taskCount }) => {
     const matchesSearch = !query || `${name} ${description ?? ''}`.toLowerCase().includes(query)
-    const matchesFilter = filter === 'all' || (filter === 'with-tasks' ? taskCount > 0 : taskCount === 0)
+    const matchesFilter = filter === 'all' || (filter === 'with_tasks' ? taskCount > 0 : taskCount === 0)
     return matchesSearch && matchesFilter
   })
 
@@ -456,8 +456,8 @@ export default function WorkspacesPage() {
                 className={`${CONTROL} scheme-light [&>option]:bg-white [&>option]:text-black`}
               >
                 <option value="all">Filter: All</option>
-                <option value="with-tasks">With tasks</option>
-                <option value="without-tasks">Without tasks</option>
+                <option value="with_tasks">With tasks</option>
+                <option value="without_tasks">Without tasks</option>
               </select>
               <select
                 aria-label="Sort workspaces"
