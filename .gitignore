@@ -8,6 +8,4 @@ node_modules/
 **secrets
 **postman
 **.vscode
-
-# Ignore cookie files containing session data
-**/cookies.txt
+*.txt

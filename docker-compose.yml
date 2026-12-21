@@ -11,8 +11,8 @@ services:
     volumes:
       - nginx_certs:/etc/nginx/certs
     depends_on:
-      - backend
-        # condition: service_healthy
+      backend:
+        condition: service_healthy
     networks: [edge]
     restart: unless-stopped
 
@@ -29,12 +29,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    # healthcheck:
-    #   test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null || exit 1"]
-    #   interval: 10s
-    #   timeout: 5s
-    #   retries: 12
-    #   start_period: 40s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
     networks: [edge, app, data]
     restart: unless-stopped
 
