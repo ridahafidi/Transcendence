@@ -4,9 +4,13 @@ import json, logging
 
 logger = logging.getLogger(__name__)
 
+def _escape(text: str) -> str:
+    return text.replace("<", "&lt;").replace(">", "&gt;")
+
 def build_input(message: str, chunks: list[dict[str, str]]) -> str:
     context = "\n\n".join(
-        f"[source: {chunk['source']}]\n{chunk['text']}" for chunk in chunks
+        f"[source: {_escape(chunk['source'])}]\n{_escape(chunk['text'])}"
+        for chunk in chunks
     ) or "(nothing found)"
     return f"""\
 <context>

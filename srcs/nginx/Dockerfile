@@ -5,13 +5,14 @@ WORKDIR /app
 COPY frontend/package*.json ./
 COPY contracts contracts/
 
-RUN npm install --install-links=true
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --install-links=true
 
 COPY frontend .
 
 RUN npx vite build
 
-FROM nginx:stable-alpine
+FROM nginx:stable-alpine3.24
 
 RUN apk add --no-cache openssl
 
@@ -21,3 +22,6 @@ COPY nginx/10-self-signed-cert.sh /docker-entrypoint.d/10-self-signed-cert.sh
 RUN chmod +x /docker-entrypoint.d/10-self-signed-cert.sh
 
 EXPOSE 80 443
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=5 \
+  CMD wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1
