@@ -5,7 +5,7 @@ export interface SocketData {
   expiresAt: number;
 }
 
-type Events = Record<string, (...args: any[]) => void>;
+type Events = Record<string, (...args: unknown[]) => void>;
 
 export type AppSocket = Socket<
   Events,

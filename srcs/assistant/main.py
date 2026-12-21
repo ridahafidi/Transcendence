@@ -19,6 +19,11 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
+@app.get("/live")
+def live() -> dict:
+    return {"service": "AI Assistant", "status": "OK"}
+
+
 @app.get("/health")
 def health() -> dict:
     try:

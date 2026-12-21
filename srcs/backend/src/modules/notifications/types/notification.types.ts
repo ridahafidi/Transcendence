@@ -5,6 +5,7 @@ export type NotificationType =
   | "WORKSPACE_REMOVED"
   | "WORKSPACE_ROLE_CHANGED"
   | "TASK_ASSIGNED"
+  | "WORKSPACE_MESSAGE"
   | "TASK_UNASSIGNED"
   | "DIRECT_MESSAGE";
 
@@ -12,6 +13,7 @@ export type NotificationEntityType =
   | "FRIENDSHIP"
   | "WORKSPACE"
   | "TASK"
+  | "MESSAGE"
   | "CONVERSATION";
 
 export interface CreateNotificationInput {

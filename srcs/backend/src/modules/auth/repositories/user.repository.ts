@@ -1,5 +1,7 @@
 import { pool } from '@/config/database';
 
+export type GlobalRole = 'USER' | 'ADMIN';
+
 export interface CreateUserInput {
     username: string;
     email: string;
@@ -64,7 +66,7 @@ export async function findUserByLogin(identifier: string): Promise<LoginUser | n
     return result.rows[0] ?? null;
 }
 
-export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
+export async function createUser(input: CreateUserInput, globalRole: GlobalRole = 'USER'): Promise<CreatedUser> {
     const result = await pool.query<CreatedUser>(
         `INSERT INTO users (
             username,
@@ -73,7 +75,7 @@ export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
             global_role,
             badge_color
         )
-        VALUES ($1, $2, $3, 'USER', $4)
+        VALUES ($1, $2, $3, $4, $5)
         RETURNING
             id,
             username,
@@ -86,6 +88,7 @@ export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
             input.username,
             input.email,
             input.passwordHash,
+            globalRole,
             input.badgeColor
         ]
     );

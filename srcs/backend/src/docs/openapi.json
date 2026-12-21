@@ -8,7 +8,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:3000/api/public/v1",
+      "url": "/api/public/v1",
       "description": "Local development"
     }
   ],

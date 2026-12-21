@@ -1,4 +1,4 @@
-import { createUser, findUserByUsernameOrEmail } from '@/modules/auth/repositories/user.repository';
+import { type GlobalRole, createUser, findUserByUsernameOrEmail } from '@/modules/auth/repositories/user.repository';
 import { hashPassword } from '@/modules/auth/services/password.service';
 import { isPasswordCompromised } from '@/modules/auth/services/password-policy.service';
 import { AppError } from '@/errors/app-error';
@@ -19,7 +19,7 @@ function isUniqueViolation(error: unknown): boolean {
     );
 }
 
-export async function registerUser(input: RegisterInput) {
+export async function registerUser(input: RegisterInput, globalRole: GlobalRole = 'USER') {
     const username = input.username.trim();
     const email = input.email.trim().toLowerCase();
     const badgeColor = `#${Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0')}`;
@@ -52,7 +52,7 @@ export async function registerUser(input: RegisterInput) {
             email,
             passwordHash,
             badgeColor
-        });
+        }, globalRole);
     } catch (error) {
         if (isUniqueViolation(error)) {
             throw new AppError(

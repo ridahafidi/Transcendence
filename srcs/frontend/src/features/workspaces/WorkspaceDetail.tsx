@@ -103,6 +103,12 @@ interface TaskEditDraft {
   dueDate: string
 }
 
+interface WorkspaceActivity {
+  day: string
+  text: string
+  detail: string
+}
+
 function draftFromTask(task: WorkspaceTask): TaskEditDraft {
   return {
     title: task.title,
@@ -137,6 +143,7 @@ export default function WorkspaceDetail({
   const { user } = useAuth()
   const { socket } = useSocket()
   const [view, setView] = useState<typeof VIEWS[number]>('Tasks')
+  const [, setTabs] = useState<{ activity: WorkspaceActivity[] }>({ activity: [] })
 
   // Members state
   const [members, setMembers] = useState<WorkspaceMember[]>([])
@@ -369,9 +376,9 @@ export default function WorkspaceDetail({
   const nextStatus: TaskStatus = selectedTask?.status === 'TODO' ? 'IN_PROGRESS' : 'DONE'
   const canDeleteSelectedTask = Boolean(
     selectedTask &&
-      (currentRole === 'OWNER' ||
-        currentRole === 'MODERATOR' ||
-        (user && String(selectedTask.createdBy) === String(user.id))),
+    (currentRole === 'OWNER' ||
+      currentRole === 'MODERATOR' ||
+      (user && String(selectedTask.createdBy) === String(user.id))),
   )
 
   function openTask(task: WorkspaceTask) {

@@ -22,6 +22,7 @@ export interface CreateAdminUserPayload {
   username: string
   email: string
   password: string
+  globalRole?: AdminGlobalRole
 }
 
 export interface UpdateAdminUserPayload {

@@ -88,6 +88,7 @@ export function isText(buffer: Buffer): boolean {
             fatal: true,
         }).decode(content);
 
+        // eslint-disable-next-line no-control-regex -- reject control characters in uploaded text
         return !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/.test(
             decoded,
         );

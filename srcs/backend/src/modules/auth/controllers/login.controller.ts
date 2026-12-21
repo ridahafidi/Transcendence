@@ -5,7 +5,7 @@ import { loginUser } from '@/modules/auth/services/login.service';
 import { setAuthCookies } from '@/modules/auth/utils/auth-cookies';
 import type { LoginInput } from '@repo/contracts';
 
-export async function login(req: Request<{}, any, LoginInput>, res: Response): Promise<void> {
+export async function login(req: Request<unknown, unknown, LoginInput>, res: Response): Promise<void> {
     try {
         const user = await loginUser({
             email: req.body.email,
