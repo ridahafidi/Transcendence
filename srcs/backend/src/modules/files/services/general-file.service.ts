@@ -55,6 +55,7 @@ function toGeneralFileRecord(file: FileRecord): GeneralFileRecord {
 
 function safeOriginalName(originalName: string): string {
     const name = basename(originalName.replaceAll('\\', '/'))
+        // eslint-disable-next-line no-control-regex -- strip control characters from uploaded filenames
         .replace(/[\u0000-\u001f\u007f]/g, '')
         .trim()
         .slice(0, 255);

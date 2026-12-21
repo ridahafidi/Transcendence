@@ -2,44 +2,44 @@ import type { Request, Response } from "express";
 
 import { notificationPaginationSchema } from "@repo/contracts";
 
-import { BadRequestError, UnauthorizedError } from "@/errors/http-errors";
+import { BadRequestError } from "@/errors/http-errors";
 
 import { notificationParamsSchema } from "@repo/contracts";
 
 import * as notificationService from "@/modules/notifications/services/notification.service";
 
 export async function getNotifications(req: Request, res: Response) {
-  const validation = notificationPaginationSchema.safeParse(req.query);
+    const validation = notificationPaginationSchema.safeParse(req.query);
 
-  if (!validation.success) {
-    throw new BadRequestError(
-      "Invalid notification pagination parameters",
-      "INVALID_PAGINATION",
+    if (!validation.success) {
+        throw new BadRequestError(
+            "Invalid notification pagination parameters",
+            "INVALID_PAGINATION",
+        );
+    }
+
+    const { limit, before, unreadOnly } = validation.data;
+
+    const result = await notificationService.getNotifications(
+        req.user!.id,
+        limit,
+        before,
+        unreadOnly,
     );
-  }
 
-  const { limit, before, unreadOnly } = validation.data;
-
-  const result = await notificationService.getNotifications(
-    req.user!.id,
-    limit,
-    before,
-    unreadOnly,
-  );
-
-  res.status(200).json({
-    data: result,
-  });
+    res.status(200).json({
+        data: result,
+    });
 }
 
 export async function getUnreadNotificationsCount(req: Request, res: Response) {
-  const result = await notificationService.getUnreadNotificationsCount(
-    req.user!.id,
-  );
+    const result = await notificationService.getUnreadNotificationsCount(
+        req.user!.id,
+    );
 
-  res.status(200).json({
-    data: result,
-  });
+    res.status(200).json({
+        data: result,
+    });
 }
 
 export async function markNotificationAsRead(

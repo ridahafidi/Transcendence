@@ -6,9 +6,9 @@ ENV NODE_ENV=production
 WORKDIR /app
 
 COPY backend/package*.json ./
-COPY contracts ./contracts/
+COPY contracts contracts/
 
-RUN --mount=type=cache,target=/root/.npm npm ci --install-links=true
+RUN npm ci --install-links=true
 
 COPY backend/src ./src/
 COPY backend/tsconfig.json ./tsconfig.json
