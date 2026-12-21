@@ -141,7 +141,7 @@ export const workspacesApi = {
     if (params.page !== undefined) query.page = params.page
     if (params.limit !== undefined) query.limit = params.limit
     if (params.search) query.search = params.search
-    if (params.filter && params.filter !== 'all') query.filter = params.filter
+    if (params.filter) query.filter = params.filter
 
     const { data } = await api.get<RawWorkspacesPayload>('/workspaces', {
       params: query,
