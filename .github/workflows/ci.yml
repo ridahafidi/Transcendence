@@ -139,7 +139,7 @@ jobs:
         run: npm ci --install-links=true
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint src
 
       - name: Build
         run: npm run build
