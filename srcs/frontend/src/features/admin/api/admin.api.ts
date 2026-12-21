@@ -102,6 +102,14 @@ export const adminApi = {
     }
   },
 
+  async updateUserRole(userId: string, globalRole: AdminGlobalRole): Promise<AdminUserRecord> {
+    const { data } = await api.patch<{ user: RawAdminUser }>(
+      `/admin/users/${encodeURIComponent(userId)}/role`,
+      { globalRole },
+    )
+    return normalizeAdminUser(data.user)
+  },
+
   async deactivateUser(userId: string): Promise<{ message: string }> {
     const { data } = await api.delete<{ message: string }>(
       `/admin/users/${encodeURIComponent(userId)}`,

@@ -143,6 +143,7 @@ export default function WorkspaceDetail({
   const { user } = useAuth()
   const { socket } = useSocket()
   const [view, setView] = useState<typeof VIEWS[number]>('Tasks')
+  const [, setTabs] = useState<{ activity: WorkspaceActivity[] }>({ activity: [] })
 
   // Members state
   const [members, setMembers] = useState<WorkspaceMember[]>([])

@@ -136,12 +136,13 @@ Currently protected endpoints:
 | GET | `/api/v1/admin/users/:id` | Retrieve user |
 | POST | `/api/v1/admin/users` | Create user |
 | PATCH | `/api/v1/admin/users/:id` | Update user |
+| PATCH | `/api/v1/admin/users/:id/role` | Promote or demote another user |
 | DELETE | `/api/v1/admin/users/:id` | Deactivate user |
 | PATCH | `/api/v1/admin/users/:id/enable` | Enable user |
 
-The frontend does not need to send a separate role parameter or administrator ID.
+The server identifies the acting administrator from the session. The `globalRole` request field applies to the target account. It is optional during creation and required for role changes.
 
-The backend determines the authenticated user's role.
+For role changes and deactivation, `updateUserAccess` locks the acting and target accounts in ID order with `SELECT ... FOR UPDATE`. It verifies that the caller is still an active administrator and that the accounts differ. This keeps an active administrator in place even when two admins attempt to remove each other's access concurrently.
 
 ## 5. Application Integration
 

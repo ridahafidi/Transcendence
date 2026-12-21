@@ -27,6 +27,11 @@ def live() -> dict:
     return {"service": "AI Assistant", "status": "OK"}
 
 
+@app.get("/live")
+def live() -> dict:
+    return {"service": "AI Assistant", "status": "OK"}
+
+
 @app.get("/health")
 def health() -> dict:
     try:

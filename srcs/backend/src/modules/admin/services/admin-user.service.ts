@@ -1,7 +1,8 @@
-import {getAllUsers, getUserById, updateAdminUser, deactivateUser, enableUser, countActiveAdmins} from '@/modules/admin/repositories/admin-user.repository';
+import {getAllUsers, getUserById, updateAdminUser, updateUserAccess, enableUser} from '@/modules/admin/repositories/admin-user.repository';
 import type {UserData, Users, UserRetrievalResult, UpdateAdminUserInput} from '@/modules/admin/repositories/admin-user.repository';
 import {registerUser} from '@/modules/auth/services/registration.service';
-import type {CreatedUser} from '@/modules/auth/repositories/user.repository';
+import { databaseIdSchema } from '@repo/contracts';
+import type {CreatedUser, GlobalRole} from '@/modules/auth/repositories/user.repository';
 import { AppError } from '@/errors/app-error';
 
 export async function getAllUsersService(page: number, limit: number): Promise<Users> {
@@ -37,12 +38,21 @@ export async function getUserByIdService(userId: string): Promise<UserRetrievalR
     };
 }
 
+function parseRole(value: unknown): GlobalRole {
+    if (value !== 'USER' && value !== 'ADMIN') {
+        throw new AppError('Role must be USER or ADMIN.', 400, 'INVALID_ROLE');
+    }
+    return value;
+}
+
 export async function createAdminUserService(input: {
     username: string;
     email: string;
     password: string;
+    globalRole?: unknown;
 }): Promise<CreatedUser> {
-    return await registerUser(input);
+    const { globalRole = 'USER', ...credentials } = input;
+    return registerUser(credentials, parseRole(globalRole));
 }
 
 export async function updateAdminUserService(input: UpdateAdminUserInput) {
@@ -104,26 +114,28 @@ export async function updateAdminUserService(input: UpdateAdminUserInput) {
     }
 }
 
-
-export async function deactivateUserService(userId: string, adminId: string): Promise<boolean> {
-    const existingUser = await getUserById(userId);
-
-    if (!existingUser) {
-    throw new AppError('User not found.', 404, 'USER_NOT_FOUND');
+function parseUserId(id: unknown): string {
+    const result = databaseIdSchema.safeParse(id);
+    if (!result.success) {
+        throw new AppError('Invalid user ID.', 400, 'INVALID_USER_ID');
     }
+    return result.data;
+}
 
-    if(userId === adminId) {
+export async function updateUserRoleService(id: unknown, adminId: string, role: unknown) {
+    const userId = parseUserId(id);
+    if (userId === adminId) {
+        throw new AppError('Cannot change your own role.', 403, 'CANNOT_CHANGE_OWN_ROLE');
+    }
+    return updateUserAccess(userId, adminId, { global_role: parseRole(role) });
+}
+
+export async function deactivateUserService(id: string, adminId: string): Promise<void> {
+    const userId = parseUserId(id);
+    if (userId === adminId) {
         throw new AppError('Cannot deactivate yourself.', 403, 'CANNOT_DEACTIVATE_SELF');
     }
-
-    if (existingUser.global_role === 'ADMIN' && existingUser.is_active) {
-    const activeAdmins = await countActiveAdmins();
-
-    if (activeAdmins <= 1) {
-        throw new AppError('Cannot deactivate the last active admin.', 403, 'CANNOT_DEACTIVATE_LAST_ADMIN');
-    }
-}
-    return await deactivateUser(userId);
+    await updateUserAccess(userId, adminId, { is_active: false });
 }
 
 export async function enableUserService(userId: string): Promise<UserData> {

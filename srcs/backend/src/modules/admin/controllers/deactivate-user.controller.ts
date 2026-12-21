@@ -16,12 +16,7 @@ export async function deactivateAdminUserController(req: Request, res: Response,
             return;
         }
 
-        const result = await deactivateUserService(userId, adminId);
-
-        if (result === null) {
-            res.status(404).json({ message: 'User not found.' });
-            return;
-        }
+        await deactivateUserService(userId, adminId);
 
         res.status(200).json({ message: 'User deactivated successfully.' });
     } catch (error) {

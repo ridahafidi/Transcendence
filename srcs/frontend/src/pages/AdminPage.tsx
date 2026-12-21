@@ -42,7 +42,7 @@ const COLUMNS =
 const GLOBAL_ROLES: AdminGlobalRole[] = ['ADMIN', 'USER']
 
 const ROLE_DETAILS: Record<AdminGlobalRole, string> = {
-  ADMIN: 'Full platform administration: list, inspect, create, edit, and deactivate user accounts.',
+  ADMIN: 'Full platform administration: manage user accounts and assign global roles.',
   USER: 'Standard authenticated user: collaborate in workspaces, manage tasks, chat, and add friends.',
 }
 
@@ -93,6 +93,7 @@ export default function AdminPage() {
   const [editing, setEditing] = useState<AdminUserRecord | null>(null)
   const [formUsername, setFormUsername] = useState('')
   const [formEmail, setFormEmail] = useState('')
+  const [formRole, setFormRole] = useState<AdminGlobalRole>('USER')
   const [formPassword, setFormPassword] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -167,6 +168,7 @@ export default function AdminPage() {
 
   function openCreateModal() {
     setEditing(null)
+    setFormRole('USER')
     setFormUsername('')
     setFormEmail('')
     setFormPassword('')
@@ -174,23 +176,14 @@ export default function AdminPage() {
     formModalRef.current?.showModal()
   }
 
-  async function openEditModal(target: AdminUserRecord) {
+  function openEditModal(target: AdminUserRecord) {
     setEditing(target)
+    setFormRole(target.globalRole)
     setFormUsername(target.username)
     setFormEmail(target.email)
     setFormPassword('')
     setFormError(null)
     formModalRef.current?.showModal()
-
-    // Refresh latest user details from GET /api/v1/admin/users/:id
-    try {
-      const fresh = await adminApi.getUserById(target.id)
-      setEditing(fresh)
-      setFormUsername(fresh.username)
-      setFormEmail(fresh.email)
-    } catch {
-      // Keep the row values already displayed if refresh fails
-    }
   }
 
   function closeFormModal() {
@@ -263,15 +256,30 @@ export default function AdminPage() {
         if (username !== editing.username) payload.username = username
         if (email !== editing.email.toLowerCase()) payload.email = email
 
-        if (!payload.username && !payload.email) {
+        const profileChanged = Boolean(payload.username || payload.email)
+        const roleChanged = formRole !== editing.globalRole
+        if (!profileChanged && !roleChanged) {
           setFormError('No changes detected.')
-          setIsSubmitting(false)
           return
         }
 
-        const res = await adminApi.updateUser(editing.id, payload)
-        setFeedback(`Updated user @${res.user.username}.`)
-        recordAudit(`Updated user #${editing.id} (@${res.user.username})`)
+        if (profileChanged) {
+          const { user } = await adminApi.updateUser(editing.id, payload)
+          setEditing(user)
+          recordAudit(`Updated user #${user.id} (@${user.username})`)
+        }
+        if (roleChanged) {
+          try {
+            const user = await adminApi.updateUserRole(editing.id, formRole)
+            recordAudit(`Changed @${user.username} to ${user.globalRole}`)
+          } catch (err) {
+            if (!profileChanged) throw err
+            triggerReload()
+            setFormError(`Profile saved. Role change failed. ${parseApiError(err).message}`)
+            return
+          }
+        }
+        setFeedback(`Updated user @${username}.`)
         closeFormModal()
         triggerReload()
       } else {
@@ -284,6 +292,7 @@ export default function AdminPage() {
           username,
           email,
           password: formPassword,
+          globalRole: formRole,
         })
         setFeedback(`Created user @${res.user.username}.`)
         recordAudit(`Created user @${res.user.username} (${res.user.email})`)
@@ -600,7 +609,7 @@ export default function AdminPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => void openEditModal(item)}
+                            onClick={() => openEditModal(item)}
                             aria-label={`Edit ${item.username}`}
                             className={ACTION}
                           >
@@ -688,6 +697,7 @@ export default function AdminPage() {
       <Modal
         ref={formModalRef}
         aria-labelledby="admin-user-form-title"
+        onCancel={(event) => { if (isSubmitting) event.preventDefault() }}
         onClose={() => {
           setEditing(null)
           setFormError(null)
@@ -700,6 +710,7 @@ export default function AdminPage() {
             </h2>
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={closeFormModal}
               aria-label="Close"
               className="cursor-pointer rounded-md p-1 text-muted hover:bg-foreground/10 hover:text-foreground"
@@ -751,15 +762,27 @@ export default function AdminPage() {
             </label>
           ) : (
             <div className="flex flex-wrap items-center gap-2 rounded-md bg-foreground/5 px-3 py-2 text-xs text-muted">
-              <span>Role:</span>
-              <Badge>{editing.globalRole}</Badge>
-              <span>·</span>
               <span>Status:</span>
               <span className={editing.isActive ? 'text-emerald-400' : 'text-danger'}>
                 {editing.isActive ? 'Active' : 'Inactive'}
               </span>
             </div>
           )}
+
+          <label className="grid gap-1 text-sm">
+            Global role
+            <select
+              name="globalRole"
+              className={`${SELECT} disabled:opacity-60`}
+              value={formRole}
+              disabled={isSubmitting || (editing !== null && editing.id === String(currentUser?.id))}
+              onChange={(event) => setFormRole(event.target.value as AdminGlobalRole)}
+            >
+              {GLOBAL_ROLES.map((role) => (
+                <option key={role} value={role}>{role}</option>
+              ))}
+            </select>
+          </label>
 
           {formError && (
             <p
