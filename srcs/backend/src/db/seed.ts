@@ -138,7 +138,6 @@ try {
     const fileUploaderId = await getUserId('files-uploader');
     const fileMemberId = await getUserId('files-member');
     const fileModeratorId = await getUserId('files-moderator');
-    const fileOutsiderId = await getUserId('files-outsider');
     const filesWorkspaceId = await getOrCreateWorkspace(
         'Files API Test Workspace',
         fileOwnerId,

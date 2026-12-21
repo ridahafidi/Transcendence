@@ -6,7 +6,7 @@ import { setAuthCookies } from '@/modules/auth/utils/auth-cookies';
 import type { RegisterInput } from '@repo/contracts';
 
 export async function register(
-    req: Request<{}, any, RegisterInput>,
+    req: Request<unknown, unknown, RegisterInput>,
     res: Response,
     next: NextFunction
 ): Promise<void> {

@@ -76,6 +76,7 @@ export const fileNameSchema = z.string()
         'Filename cannot contain path separators',
     )
     .refine(
+        // eslint-disable-next-line no-control-regex -- reject control characters in filenames
         (name) => !/[\u0000-\u001F]/.test(name),
         'Filename contains invalid characters',
     );

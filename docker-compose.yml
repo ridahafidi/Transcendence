@@ -25,7 +25,7 @@ services:
       - jwt_private_key
       - jwt_public_key
     volumes:
-      - backend_uploads:/app/backend/uploads/avatars
+      - backend_uploads:/app/backend/uploads
     depends_on:
       db:
         condition: service_healthy

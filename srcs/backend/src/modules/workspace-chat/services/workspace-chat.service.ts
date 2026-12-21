@@ -8,6 +8,10 @@ import type {
 } from "@/modules/workspace-chat/types/workspace-chat.types";
 import { emitWorkspaceMessage } from "@/realtime/emitters/workspace.emitter";
 import { invalidateWorkspaceDashboard } from "@/realtime/emitters/dashboard.emitter";
+import * as notificationService from "@/modules/notifications/services/notification.service"
+import { emitNewNotification } from "@/realtime/emitters/notification.emitter";
+import type { CreateNotificationInput } from "@/modules/notifications/types/notification.types";
+
 
 export async function canAccessWorkspaceChat(
   workspaceId: string,
@@ -85,6 +89,34 @@ export async function createWorkspaceMessage(
   } catch (error) {
     console.error("[Socket.IO] FAILED to broadcast message", error);
   }
+
+
+  try {
+    const recipients = await workspaceChat.getWorkspaceMemberIds(
+      workspaceId,
+      userId,
+    );
+
+    const notifications = await Promise.all(
+      recipients.map(recipientId =>
+        notificationService.createNotification({
+          userId: recipientId,
+          actorId: userId,
+          type: "WORKSPACE_MESSAGE",
+          entityType: "MESSAGE",
+          entityId: message.id,
+          message: `${message.sender.displayName} sent a message in your workspace`,
+        }),
+      ),
+    );
+
+    notifications.forEach(notification => {
+      emitNewNotification(notification);
+    });
+  } catch (error) {
+    console.error("[Notifications] Failed to notify workspace members", error);
+  }
+
   await invalidateWorkspaceDashboard(workspaceId);
   return message;
 }

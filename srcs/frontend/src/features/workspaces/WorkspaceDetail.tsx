@@ -20,7 +20,6 @@ import type {
   WorkspaceMemberSummary,
   WorkspaceTask,
 } from './types/workspace.types'
-import { initialWorkspaceTabs } from './workspace-preview-data'
 import { WorkspaceChat } from './WorkspaceChat'
 import { WorkspaceFiles } from './WorkspaceFiles'
 import { WorkspaceMembers } from './WorkspaceMembers'
@@ -99,6 +98,12 @@ interface TaskEditDraft {
   dueDate: string
 }
 
+interface WorkspaceActivity {
+  day: string
+  text: string
+  detail: string
+}
+
 function draftFromTask(task: WorkspaceTask): TaskEditDraft {
   return {
     title: task.title,
@@ -132,6 +137,7 @@ export default function WorkspaceDetail({
 }) {
   const { user } = useAuth()
   const [view, setView] = useState<typeof VIEWS[number]>('Tasks')
+  const [, setTabs] = useState<{ activity: WorkspaceActivity[] }>({ activity: [] })
 
   // Members state
   const [members, setMembers] = useState<WorkspaceMember[]>([])
@@ -154,9 +160,6 @@ export default function WorkspaceDetail({
   const [taskConflict, setTaskConflict] = useState(false)
   const taskDialog = useRef<HTMLDialogElement>(null)
 
-  const [tabs, setTabs] = useState(() =>
-    initialWorkspaceTabs(workspace.id === 'ws-001' || workspace.name === 'Kitchen'),
-  )
   const workspaceDescription = workspace.description ?? ''
 
   // Edit / delete workspace state
@@ -361,9 +364,9 @@ export default function WorkspaceDetail({
   const nextStatus: TaskStatus = selectedTask?.status === 'TODO' ? 'IN_PROGRESS' : 'DONE'
   const canDeleteSelectedTask = Boolean(
     selectedTask &&
-      (currentRole === 'OWNER' ||
-        currentRole === 'MODERATOR' ||
-        (user && String(selectedTask.createdBy) === String(user.id))),
+    (currentRole === 'OWNER' ||
+      currentRole === 'MODERATOR' ||
+      (user && String(selectedTask.createdBy) === String(user.id))),
   )
 
   function openTask(task: WorkspaceTask) {
