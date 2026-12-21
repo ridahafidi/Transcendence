@@ -98,6 +98,12 @@ interface TaskEditDraft {
   dueDate: string
 }
 
+interface WorkspaceActivity {
+  day: string
+  text: string
+  detail: string
+}
+
 function draftFromTask(task: WorkspaceTask): TaskEditDraft {
   return {
     title: task.title,
@@ -131,6 +137,7 @@ export default function WorkspaceDetail({
 }) {
   const { user } = useAuth()
   const [view, setView] = useState<typeof VIEWS[number]>('Tasks')
+  const [, setTabs] = useState<{ activity: WorkspaceActivity[] }>({ activity: [] })
 
   // Members state
   const [members, setMembers] = useState<WorkspaceMember[]>([])
