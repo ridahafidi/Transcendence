@@ -96,6 +96,12 @@ export interface UpdateWorkspaceMemberRolePayload {
   role: AssignableWorkspaceRole
 }
 
+export interface TransferOwnershipResult {
+  previousOwnerId: string
+  newOwnerId: string
+  formerOwnerRole: WorkspaceMemberRole
+}
+
 export interface CreateTaskPayload {
   title: string
   description?: string | null

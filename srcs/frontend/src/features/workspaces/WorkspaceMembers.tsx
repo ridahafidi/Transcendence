@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { AlertTriangle, Shield, Trash2, UserPlus } from 'lucide-react'
+import { AlertTriangle, Crown, Shield, Trash2, UserPlus, X } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { Modal } from '@/components/Modal'
 import { parseApiError } from '@/features/auth/api/auth.api'
@@ -53,10 +53,13 @@ export function WorkspaceMembers({
   const { user: authUser } = useAuth()
   const [addError, setAddError] = useState('')
   const [actionError, setActionError] = useState('')
+  const [actionFeedback, setActionFeedback] = useState('')
   const [isAdding, setIsAdding] = useState(false)
   const [busyUserId, setBusyUserId] = useState<string | null>(null)
   const [memberToRemove, setMemberToRemove] = useState<WorkspaceMember | null>(null)
+  const [memberToTransfer, setMemberToTransfer] = useState<WorkspaceMember | null>(null)
   const removeDialog = useRef<HTMLDialogElement>(null)
+  const transferDialog = useRef<HTMLDialogElement>(null)
 
   const currentRole = currentUserId
     ? members.find((member) => String(member.id) === String(currentUserId))?.role
@@ -113,6 +116,49 @@ export function WorkspaceMembers({
       )
       const label = member.displayName || `@${member.username}`
       onMembersChange(nextMembers, `You changed ${label}’s role to ${ROLE_LABELS[nextRole]}`)
+    } catch (err) {
+      setActionError(parseApiError(err).message)
+    } finally {
+      setBusyUserId(null)
+    }
+  }
+
+  function requestTransferOwnership(member: WorkspaceMember) {
+    if (!isOwner || member.role === 'OWNER' || busyUserId) return
+    if (currentUserId && String(member.id) === String(currentUserId)) return
+    setActionError('')
+    setActionFeedback('')
+    setMemberToTransfer(member)
+    transferDialog.current?.showModal()
+  }
+
+  async function confirmTransferOwnership() {
+    if (!memberToTransfer || busyUserId) return
+
+    const member = memberToTransfer
+    const label = member.displayName || `@${member.username}`
+
+    setActionError('')
+    setActionFeedback('')
+    setBusyUserId(member.id)
+    try {
+      const result = await workspacesApi.transferOwnership(workspaceId, member.id)
+      const nextMembers = members.map((item) => {
+        if (String(item.id) === result.newOwnerId) {
+          return { ...item, role: 'OWNER' as WorkspaceMemberRole }
+        }
+        if (String(item.id) === result.previousOwnerId) {
+          return { ...item, role: result.formerOwnerRole }
+        }
+        return item
+      })
+      transferDialog.current?.close()
+      setMemberToTransfer(null)
+      setActionFeedback(
+        `Transferred workspace ownership to ${label}. Your role is now ${ROLE_LABELS[result.formerOwnerRole]}.`,
+      )
+      onMembersChange(nextMembers, `You transferred workspace ownership to ${label}`)
+      void onMembersReload()
     } catch (err) {
       setActionError(parseApiError(err).message)
     } finally {
@@ -213,6 +259,20 @@ export function WorkspaceMembers({
           </div>
         )}
 
+        {actionFeedback && (
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-md border border-success/40 bg-success/10 p-3 text-sm text-success" role="status">
+            <span>{actionFeedback}</span>
+            <button
+              type="button"
+              onClick={() => setActionFeedback('')}
+              aria-label="Dismiss message"
+              className="cursor-pointer rounded p-0.5 hover:bg-success/20"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         {actionError && (
           <p className="mb-3 rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger" role="alert">
             {actionError}
@@ -294,6 +354,17 @@ export function WorkspaceMembers({
                               <option value="MODERATOR">Moderator</option>
                             </select>
                           )}
+                          {isOwner && !isSelf && (
+                            <button
+                              type="button"
+                              disabled={Boolean(busyUserId)}
+                              className={`${CONTROL} inline-flex cursor-pointer items-center gap-1.5 text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50`}
+                              onClick={() => requestTransferOwnership(member)}
+                            >
+                              <Crown className="size-3.5" aria-hidden="true" />
+                              Make owner
+                            </button>
+                          )}
                           {canRemove && (
                             <button
                               type="button"
@@ -315,6 +386,63 @@ export function WorkspaceMembers({
           </>
         )}
       </section>
+
+      <Modal
+        ref={transferDialog}
+        aria-labelledby="transfer-ownership-title"
+        onClose={() => {
+          if (!busyUserId) setMemberToTransfer(null)
+        }}
+      >
+        {memberToTransfer && (
+          <div className="grid gap-4">
+            <div className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary" aria-hidden="true">
+                <Crown className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 id="transfer-ownership-title" className="text-lg font-semibold">
+                  Transfer workspace ownership?
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  Make{' '}
+                  <span className="font-medium text-foreground">
+                    {memberToTransfer.displayName || memberToTransfer.username}
+                  </span>{' '}
+                  (@{memberToTransfer.username}) the new owner of this workspace? Your role will be
+                  changed to <span className="font-medium text-foreground">Moderator</span>.
+                </p>
+              </div>
+            </div>
+
+            {actionError && (
+              <p className="rounded-md border border-danger/40 bg-danger/10 p-2 text-sm text-danger" role="alert">
+                {actionError}
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={Boolean(busyUserId)}
+                onClick={() => transferDialog.current?.close()}
+                className={`${CONTROL} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50`}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(busyUserId)}
+                onClick={() => void confirmTransferOwnership()}
+                className={`${PRIMARY} inline-flex items-center gap-1.5`}
+              >
+                <Crown className="size-4" aria-hidden="true" />
+                {busyUserId === memberToTransfer.id ? 'Transferring…' : 'Transfer ownership'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         ref={removeDialog}

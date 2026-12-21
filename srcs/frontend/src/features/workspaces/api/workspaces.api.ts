@@ -6,6 +6,7 @@ import type {
   CreateWorkspacePayload,
   GetWorkspacesParams,
   GetWorkspacesResponse,
+  TransferOwnershipResult,
   UpdateTaskPayload,
   UpdateWorkspaceMemberRolePayload,
   UpdateWorkspacePayload,
@@ -235,6 +236,21 @@ export const workspacesApi = {
     return {
       ...updated,
       userId: String(updated.userId),
+    }
+  },
+
+  async transferOwnership(
+    workspaceId: string,
+    userId: string,
+  ): Promise<TransferOwnershipResult> {
+    const { data } = await api.post<RawDataEnvelope<TransferOwnershipResult>>(
+      `/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}/transfer-ownership`,
+    )
+    const result = unwrapData(data)
+    return {
+      previousOwnerId: String(result.previousOwnerId),
+      newOwnerId: String(result.newOwnerId),
+      formerOwnerRole: result.formerOwnerRole,
     }
   },
 

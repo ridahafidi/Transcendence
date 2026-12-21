@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowLeft, Calendar, Pencil, RefreshCw, Trash2, X } from
 import { useAuth } from '@/features/auth/context/useAuth'
 import { parseApiError } from '@/features/auth/api/auth.api'
 import { getAvatarByUsernameUrl } from '@/features/profile/api/profile.api'
+import { useSocket } from '@/features/realtime/context/useSocket'
 import { Avatar } from '../../components/Avatar'
 import { profileInitials } from '../settings/profile-preview'
 import { Modal } from '../../components/Modal'
@@ -134,6 +135,7 @@ export default function WorkspaceDetail({
   ) => void
 }) {
   const { user } = useAuth()
+  const { socket } = useSocket()
   const [view, setView] = useState<typeof VIEWS[number]>('Tasks')
 
   // Members state
@@ -249,6 +251,20 @@ export default function WorkspaceDetail({
     },
     [workspace.id, onMembersSynced],
   )
+  useEffect(() => {
+    const targetWorkspaceId = String(workspace.id)
+
+    function handleMemberRolesChanged(payload: { workspaceId: string }) {
+      if (String(payload.workspaceId) === targetWorkspaceId) {
+        void reloadMembers()
+      }
+    }
+
+    socket.on('workspace:member_roles_changed', handleMemberRolesChanged)
+    return () => {
+      socket.off('workspace:member_roles_changed', handleMemberRolesChanged)
+    }
+  }, [socket, workspace.id, reloadMembers])
 
   const refreshTasksAndModal = useCallback(async () => {
     setTasksLoading(true)
