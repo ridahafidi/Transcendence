@@ -622,7 +622,7 @@ export default function DeveloperPage() {
               <label className="grid gap-1 text-xs text-muted">
                 X-API-Key
                 <input
-                  type="password"
+                  type="text"
                   required
                   aria-label="X-API-Key header value"
                   placeholder="Paste your nexa_… API key"
