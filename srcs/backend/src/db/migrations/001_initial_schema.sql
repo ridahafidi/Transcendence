@@ -71,12 +71,6 @@ CREATE TABLE conversations (
     )
 );
 
-CREATE TABLE conversation_participants (
-    conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    PRIMARY KEY (conversation_id, user_id)
-);
-
 CREATE TABLE messages (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -154,9 +148,6 @@ CREATE INDEX idx_tasks_assignee_id
 
 CREATE INDEX idx_conversations_workspace_id
     ON conversations(workspace_id);
-
-CREATE INDEX idx_conversation_participants_user_id
-    ON conversation_participants(user_id);
 
 CREATE INDEX idx_files_owner_id
     ON files(owner_id);
