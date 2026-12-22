@@ -105,41 +105,42 @@ Most tables use an `id BIGINT` primary key. Foreign keys reference those IDs unl
 
 | Feature | Functionality | Contributors |
 | --- | --- | --- |
-| Accounts and profiles | Register, sign in locally or with 42, edit settings, manage avatars and view profiles. | rhafidi, yel-ouam, hajadid |
-| Friends and presence | Send and manage requests, remove friends and see who is online. | rhafidi, aezghari, yel-ouam, hajadid |
-| Workspaces and permissions | Create, edit and delete workspaces, manage members and roles, and transfer ownership through the API. | aezghari, yel-ouam, hajadid |
-| Kanban | Assign tasks, set deadlines and priorities, and move tasks between To Do, In Progress and Done. | aezghari, yel-ouam, hajadid |
-| Chat and collaboration | Exchange direct messages and collaborate in live workspace channels with message history. | aezghari, yel-ouam, hajadid |
-| Notifications | Receive friendship, message, membership and assignment alerts. Manage unread counts and delete entries. | aezghari, rhafidi, yel-ouam, hajadid |
-| Files | Upload, preview, download and delete private or shared workspace files. | rhafidi, yel-ouam, hajadid |
-| Administration | Inspect, create, edit and deactivate accounts. The API also supports reactivation. | rhafidi, yel-ouam, hajadid |
-| Developer access | Issue and revoke keys and use the public API to access workspaces and manage tasks. | rhafidi, aezghari, yel-ouam, hajadid |
-| Analytics | View team activity, completed tasks and task status in dashboard charts. Select a date range or export workspace statistics as CSV through the dashboard API. | aezghari, hajadid, iboubkri |
-| AI assistant | Ask about workspace content and create workspaces and tasks through chat. | iboubkri, aezghari |
-| Interface | Navigate public pages, account screens, the workspace layout and the component gallery. | hajadid, yel-ouam, iboubkri |
+| Accounts and profiles | Register, sign in locally or with 42, edit settings, upload/delete avatars, view profiles and other users' avatars. | rhafidi, yel-ouam, hajadid |
+| Friends and presence | Send and manage requests, remove friends and see real-time online status. | rhafidi, aezghari, yel-ouam, hajadid |
+| Workspaces and permissions | Create, edit and delete workspaces; search, filter, sort and paginate workspaces; manage members, roles and ownership transfers with live role updates. | aezghari, yel-ouam, hajadid |
+| Kanban | Assign tasks, set deadlines and priorities, move tasks between To Do, In Progress and Done with optimistic locking (`version`). | aezghari, yel-ouam, hajadid |
+| Chat and collaboration | Exchange direct messages and collaborate in live workspace channels with paginated message history. | aezghari, yel-ouam, hajadid |
+| Notifications | Receive real-time friendship, direct message, membership, role change and task assignment alerts; manage unread counts and delete entries. | aezghari, rhafidi, yel-ouam, hajadid |
+| Files | Upload, inline preview (images/PDF), download and delete private or shared workspace files with magic-byte content validation and progress indicators. | rhafidi, yel-ouam, hajadid |
+| Administration | Inspect, create, edit, deactivate and reactivate user accounts with role and status filtering. | rhafidi, yel-ouam, hajadid |
+| Developer access | Issue and revoke API keys and test all 7 public API endpoints with live rate-limit headers and Swagger/OpenAPI docs. | rhafidi, aezghari, yel-ouam, hajadid |
+| Analytics dashboard | View real-time workspace metrics and interactive charts (tasks created, messages sent, tasks by status), filter by workspace and custom UTC date range, and export CSV or printable PDF reports. | aezghari, yel-ouam, hajadid |
+| AI assistant (RAG & LLM) | Ask natural-language questions grounded in indexed workspace and task data via `pgvector`, and list or create workspaces and tasks through the real-time Socket.IO chat assistant interface. | iboubkri, aezghari |
+| Interface | Navigate public pages, Privacy Policy and Terms of Service, responsive mobile/desktop layouts and the component gallery (`/design`). | hajadid, yel-ouam, iboubkri |
 
 ## Modules
 
-| Module | Type | Points | Purpose and implementation | Contributors |
+| Module | Type | Points | Justification and implementation | Contributors |
 | --- | --- | ---: | --- | --- |
-| Web · Frontend and backend frameworks | Major | 2 | React builds reusable views and Express organizes the REST API. | hajadid, yel-ouam, aezghari, rhafidi |
-| Web · Real-time features | Major | 2 | Socket.IO updates presence and delivers messages and alerts immediately. | aezghari, yel-ouam |
-| Web · User interaction | Major | 2 | Profiles, friendships and direct chat help users find and contact teammates. | rhafidi, aezghari, yel-ouam, hajadid |
-| Web · Public API | Major | 2 | Seven documented operations support external integrations with hashed API keys and per-key rate limits. | rhafidi, aezghari, yel-ouam, hajadid |
-| Web · Notifications | Minor | 1 | A persistent inbox with live alerts keeps users informed about relevant changes. | aezghari, rhafidi, yel-ouam, hajadid |
-| Web · Real-time collaboration | Minor | 1 | Shared workspace chat lets members coordinate tasks in real time. | aezghari, yel-ouam, hajadid |
-| Web · Custom design system | Minor | 1 | A shared palette, typography, icons and 13 reusable controls keep screens consistent. | hajadid |
-| Web · File management | Minor | 1 | Upload validation, progress indicators, previews and permission checks support file sharing. | rhafidi, yel-ouam, hajadid |
-| User Management · Standard user management and authentication | Major | 2 | Accounts, editable profiles, avatars and friend status give users a persistent identity. | rhafidi, aezghari, yel-ouam, hajadid |
-| User Management · OAuth 2.0 | Minor | 1 | The 42 authorization flow lets students use their existing accounts. | rhafidi, yel-ouam, hajadid |
-| User Management · Advanced permissions | Major | 2 | Admin checks and workspace roles restrict views and actions according to responsibility. | rhafidi, aezghari, yel-ouam, hajadid |
-| User Management · Organization system | Major | 2 | Workspaces group members, roles and tasks so each team manages its own work. | aezghari, yel-ouam, hajadid |
-| Artificial Intelligence · Retrieval-Augmented Generation (RAG) | Major | 2 | pgvector retrieves relevant workspace and task passages to ground Gemini's answers. | iboubkri |
-| Artificial Intelligence · LLM interface | Major | 2 | A chat interface connects Gemini to application tools so users can create tasks and workspaces by prompt. | iboubkri |
+| Web · Frontend and backend frameworks | Major | 2 | React + TypeScript + React Router organize reusable views and Express structures the REST API with shared `@repo/contracts` Zod schemas. | hajadid, yel-ouam, aezghari, rhafidi |
+| Web · Real-time features using WebSockets | Major | 2 | Socket.IO over WSS delivers live workspace/direct chat, online presence, notifications, role changes and dashboard invalidations with automatic JWT refresh on reconnect. | aezghari, yel-ouam |
+| Web · User interaction | Major | 2 | Profiles (`/users/:username`), a full friendships workflow (request/accept/reject/cancel/remove) and real-time direct messaging let users connect and communicate. | rhafidi, aezghari, yel-ouam, hajadid |
+| Web · Public API | Major | 2 | Seven documented `/api/public/v1/*` endpoints (`GET`, `POST`, `PUT`, `DELETE`) enable external integrations with hashed `X-API-Key` auth, per-key rate limiting and Swagger/OpenAPI docs. | rhafidi, aezghari, yel-ouam, hajadid |
+| Web · Complete notification system | Minor | 1 | A persistent PostgreSQL inbox with live Socket.IO sync (`notification:new`, `read`, `read_all`, `deleted`) and unread counters keeps users informed across tabs. | aezghari, rhafidi, yel-ouam, hajadid |
+| Web · Custom-made design system | Minor | 1 | A shared Tailwind color palette, typography, Lucide icon set, 13+ reusable UI components (`src/components/`) and `/design` showcase keep the UI consistent. | hajadid, yel-ouam |
+| Web · File upload and management system | Minor | 1 | Supports 9 file types up to 10 MB with client + 2-stage server magic-byte validation, private/workspace access control, upload progress bars, inline image/PDF previews, downloads and deletion. | rhafidi, yel-ouam, hajadid |
+| Web · Advanced search with filters, sorting and pagination | Minor | 1 | Workspaces support search, task-count filters (`all`, `with_tasks`, `without_tasks`), sorting (`recent`, `name`, `tasks`) and pagination; Admin supports user search, role/status filtering and pagination. | aezghari, yel-ouam, hajadid |
+| User Management · Standard user management and authentication | Major | 2 | Editable profiles, uploaded avatars with initials/badge fallback (self and other users), friends with live online status and public profile pages provide complete identity management. | rhafidi, aezghari, yel-ouam, hajadid |
+| User Management · Remote authentication with OAuth 2.0 | Minor | 1 | The 42 Intra OAuth 2.0 flow lets users sign in with their 42 accounts alongside standard email/password authentication. | rhafidi, yel-ouam, hajadid |
+| User Management · Advanced permissions system | Major | 2 | Global roles (`ADMIN`, `USER`) gate full user CRUD + deactivate/reactivate, while workspace roles (`OWNER`, `MODERATOR`, `MEMBER`) enforce action-level and UI-level access control. | rhafidi, aezghari, yel-ouam, hajadid |
+| User Management · Organization system | Major | 2 | Workspaces act as organizations supporting create/edit/delete, adding/removing members, role updates, atomic ownership transfer and scoped tasks, chat and files. | aezghari, yel-ouam, hajadid |
+| Data and Analytics · Advanced analytics dashboard | Major | 2 | Interactive bar, line and doughnut charts visualize tasks created, workspace messages and task statuses with real-time `dashboard:invalidate` updates, workspace/date-range filters and CSV + print/PDF export. | aezghari, yel-ouam, hajadid |
+| Artificial Intelligence · Retrieval-Augmented Generation (RAG) | Major | 2 | PostgreSQL `pgvector` and a background indexing worker retrieve relevant workspace and task passages to ground Gemini answers in live team data. | iboubkri, aezghari |
+| Artificial Intelligence · Complete LLM system interface | Major | 2 | A Socket.IO-connected chat interface integrates Gemini Interactions with function-calling tools so users can query workspace context and create workspaces or tasks via natural-language prompts with error and connection-state handling. | iboubkri, aezghari |
 
 **Module calculation** (before evaluation)
 
-9 Major × 2 points + 5 Minor × 1 point = **23 points**. Evaluation determines which modules earn credit, up to 14 required points and 5 bonus points.
+10 Major × 2 points + 5 Minor × 1 point = **25 points** (14 mandatory points required + up to 5 bonus points counted = 19 points maximum).
 
 ## Individual Contributions
 
