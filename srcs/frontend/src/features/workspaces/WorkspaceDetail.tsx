@@ -149,6 +149,8 @@ export default function WorkspaceDetail({
   const [tasksLoading, setTasksLoading] = useState(true)
   const [tasksError, setTasksError] = useState<string | null>(null)
   const [tasksReloadKey, setTasksReloadKey] = useState(0)
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null)
+  const [dragOverStatus, setDragOverStatus] = useState<TaskStatus | null>(null)
 
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
   const [taskDraft, setTaskDraft] = useState<TaskEditDraft | null>(null)
@@ -365,8 +367,6 @@ export default function WorkspaceDetail({
   }
 
   const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null
-  const previousStatus: TaskStatus = selectedTask?.status === 'DONE' ? 'IN_PROGRESS' : 'TODO'
-  const nextStatus: TaskStatus = selectedTask?.status === 'TODO' ? 'IN_PROGRESS' : 'DONE'
   const canDeleteSelectedTask = Boolean(
     selectedTask &&
     (currentRole === 'OWNER' ||
@@ -461,9 +461,22 @@ export default function WorkspaceDetail({
     await applyTaskUpdate(payload)
   }
 
-  async function handleMoveTask(status: TaskStatus) {
-    if (!selectedTask || selectedTask.status === status || isUpdatingTask) return
-    await applyTaskUpdate({ status, version: selectedTask.version })
+  async function handleDropTask(task: WorkspaceTask, status: TaskStatus) {
+    setDraggedTaskId(null)
+    setDragOverStatus(null)
+    if (task.status === status) return
+
+    try {
+      const updated = await workspacesApi.updateTask(workspace.id, task.id, {
+        status,
+        version: task.version,
+      })
+      const nextTasks = tasks.map((item) => (item.id === updated.id ? updated : item))
+      setTasks(nextTasks)
+      syncStats(nextTasks)
+    } catch (err) {
+      setTasksError(parseApiError(err).message)
+    }
   }
 
   async function handleDeleteTask() {
@@ -598,7 +611,25 @@ export default function WorkspaceDetail({
               {STATUS_COLUMNS.map(({ value: status, label }) => {
                 const columnTasks = visibleTasks.filter((task) => task.status === status)
                 return (
-                  <section key={status} className="min-w-0 rounded-lg border border-foreground/10 bg-surface p-3">
+                  <section
+                    key={status}
+                    onDragOver={(event) => {
+                      event.preventDefault()
+                      setDragOverStatus(status)
+                    }}
+                    onDragLeave={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                        setDragOverStatus(null)
+                      }
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault()
+                      const task = tasks.find((item) => item.id === event.dataTransfer.getData('text/plain'))
+                      if (task) void handleDropTask(task, status)
+                      else setDragOverStatus(null)
+                    }}
+                    className={`min-w-0 rounded-lg border bg-surface p-3 transition-colors ${dragOverStatus === status ? 'border-primary bg-primary/5' : 'border-foreground/10'}`}
+                  >
                     <h2 className="mb-3 flex items-center justify-between font-medium">
                       {label}
                       <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-xs text-muted">{columnTasks.length}</span>
@@ -608,8 +639,18 @@ export default function WorkspaceDetail({
                         <li key={task.id}>
                           <button
                             type="button"
+                            draggable
+                            onDragStart={(event) => {
+                              event.dataTransfer.setData('text/plain', task.id)
+                              event.dataTransfer.effectAllowed = 'move'
+                              setDraggedTaskId(task.id)
+                            }}
+                            onDragEnd={() => {
+                              setDraggedTaskId(null)
+                              setDragOverStatus(null)
+                            }}
                             onClick={() => openTask(task)}
-                            className="w-full cursor-pointer rounded-md border border-foreground/10 bg-foreground/5 p-3 text-left hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary"
+                            className={`w-full cursor-grab rounded-md border border-foreground/10 bg-foreground/5 p-3 text-left hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary active:cursor-grabbing ${draggedTaskId === task.id ? 'opacity-50' : ''}`}
                           >
                             <span className="block text-sm wrap-anywhere">{task.title}</span>
                             <span className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -948,26 +989,7 @@ export default function WorkspaceDetail({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground/10 pt-4">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleMoveTask(previousStatus)}
-                  disabled={selectedTask.status === previousStatus || isUpdatingTask || isDeletingTask}
-                  className="cursor-pointer rounded-md border border-foreground/15 px-3 py-2 text-xs hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Back to {STATUS_LABELS[previousStatus]}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleMoveTask(nextStatus)}
-                  disabled={selectedTask.status === nextStatus || isUpdatingTask || isDeletingTask}
-                  className="cursor-pointer rounded-md border border-foreground/15 px-3 py-2 text-xs hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {selectedTask.status === nextStatus ? 'Done' : `Move to ${STATUS_LABELS[nextStatus]}`}
-                </button>
-              </div>
-
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-foreground/10 pt-4">
               <div className="flex flex-wrap items-center gap-2">
                 {canDeleteSelectedTask && !confirmingTaskDelete && (
                   <button
