@@ -1,0 +1,263 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "26"
+
+jobs:
+  backend:
+    name: Backend (typecheck + tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: srcs/backend
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg19-trixie
+        env:
+          POSTGRES_USER: nexa
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: nexa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nexa -d nexa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      NODE_ENV: test
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: nexa
+      POSTGRES_PASSWORD: ci_password
+      POSTGRES_DB: nexa
+      SESSION_SECRET: ci-session-secret
+      SEED_PASSWORD: "Ci-Passw0rd!x"
+      AVATAR_STORAGE_PATH: /tmp/uploads/avatars
+      FILE_STORAGE_PATH: /tmp/uploads/files
+      JWT_PRIVATE_KEY_PATH: /tmp/secrets/jwt-private.pem
+      JWT_PUBLIC_KEY_PATH: /tmp/secrets/jwt-public.pem
+      FORTYTWO_CLIENT_ID: ci
+      FORTYTWO_CLIENT_SECRET: ci
+      FORTYTWO_REDIRECT_URI: http://localhost/callback
+      FRONTEND_URL: http://localhost
+      APP_URL: http://localhost
+      ASSISTANT_URL: http://localhost:8000
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: srcs/backend/package-lock.json
+
+      - name: Add shared contracts package
+        run: cp -r ../contracts ./contracts
+
+      - name: Install dependencies
+        run: npm ci --include=dev --install-links=true
+
+      - name: Typecheck
+        run: npm run check
+
+      - name: Create throwaway JWT keys
+        run: |
+          mkdir -p /tmp/secrets /tmp/uploads
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /tmp/secrets/jwt-private.pem
+          openssl pkey -in /tmp/secrets/jwt-private.pem -pubout -out /tmp/secrets/jwt-public.pem
+
+      - name: Migrate and seed database
+        run: |
+          npm run migrate
+          npm run seed
+
+      - name: Unit tests
+        run: |
+          for t in error-handler file-validation file-content-validation local-storage; do
+            echo "::group::$t"
+            npx tsx "src/tests/$t.test.ts"
+            echo "::endgroup::"
+          done
+
+      - name: Database tests
+        run: |
+          for t in file.repository avatar.service refresh-token file.storage-paths; do
+            echo "::group::$t"
+            npx tsx "src/tests/$t.test.ts"
+            echo "::endgroup::"
+          done
+
+      - name: HTTP tests
+        run: |
+          npx tsx src/server.ts > server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            curl -fs http://127.0.0.1:3000/health > /dev/null && break
+            sleep 1
+          done
+          curl -fs http://127.0.0.1:3000/health > /dev/null || { cat server.log; exit 1; }
+          npx tsx src/tests/refresh-token.http.test.ts || { cat server.log; exit 1; }
+
+  frontend:
+    name: Frontend (lint + build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: srcs/frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: srcs/frontend/package-lock.json
+
+      - name: Add shared contracts package
+        run: cp -r ../contracts ./contracts
+
+      - name: Install dependencies
+        run: npm ci --install-links=true
+
+      - name: Lint
+        run: npm run lint src
+
+      - name: Build
+        run: npm run build
+
+  assistant:
+    name: Assistant (locked deps + syntax)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: srcs/assistant
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: srcs/assistant/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --locked --no-install-project
+
+      - name: Syntax check
+        run: uv run --no-sync python -m compileall -q main.py src
+
+  stack:
+    name: Full stack (compose up + smoke test)
+    needs: [backend, frontend, assistant]
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generate .env file
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          FORTYTWO_CLIENT_ID: ${{ secrets.FORTYTWO_CLIENT_ID }}
+          FORTYTWO_CLIENT_SECRET: ${{ secrets.FORTYTWO_CLIENT_SECRET }}
+        run: |
+          # Fail early, naming every missing secret at once.
+          missing=0
+          for var in POSTGRES_PASSWORD POSTGRES_DB SESSION_SECRET FORTYTWO_CLIENT_ID FORTYTWO_CLIENT_SECRET; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::Secret $var is not set or empty"
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+
+          cp .env.example .env
+
+          # perl instead of sed: a secret containing | & / or \ would break sed.
+          replace() {
+            PLACEHOLDER="$1" VALUE="$2" perl -pi -e 's/\Q$ENV{PLACEHOLDER}\E/$ENV{VALUE}/g' .env
+          }
+          replace enter_password_here        "$POSTGRES_PASSWORD"
+          replace enter_database_name_here   "$POSTGRES_DB"
+          replace enter_session_secret_here  "$SESSION_SECRET"
+          replace generated_client_id        "$FORTYTWO_CLIENT_ID"
+          replace generated_client_secret    "$FORTYTWO_CLIENT_SECRET"
+
+      - name: Check .env has every variable the services need
+        run: |
+          missing=0
+          for key in POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB POSTGRES_HOST POSTGRES_PORT \
+                     SESSION_SECRET JWT_PRIVATE_KEY_PATH JWT_PUBLIC_KEY_PATH \
+                     FORTYTWO_CLIENT_ID FORTYTWO_CLIENT_SECRET FORTYTWO_REDIRECT_URI FRONTEND_URL \
+                     FILE_STORAGE_PATH GEMINI_API_KEY EMBED_DIM EMBEDDING_MODEL GENERATION_MODEL \
+                     EXPRESS_INTERNAL_URL; do
+            if ! grep -Eq "^${key}=.+" .env; then
+              echo "::error::$key is missing or empty in .env (add it to .env.example)"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Set up containers
+        run: make
+
+      - name: Wait until healthy
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Smoke test
+        run: |
+          status() { curl -sk -o /dev/null -w '%{http_code}' "$1"; }
+          expect() {
+            got="$(status "$1")"
+            if [ "$got" = "$2" ]; then
+              echo "OK   $1 -> $got"
+            else
+              echo "::error::$1 returned $got, expected $2"
+              failed=1
+            fi
+          }
+          failed=0
+          expect http://localhost/                        301   # HTTP redirects to HTTPS
+          expect https://localhost/                       200   # nginx serves the built SPA
+          expect https://localhost/api/openapi.json       200   # nginx -> backend
+          expect https://localhost/api/v1/test/protected  401   # auth middleware is alive
+          exit $failed
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [backend, frontend, assistant, stack]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

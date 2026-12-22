@@ -1,0 +1,12 @@
+node_modules/
+**/node_modules/
+**/uploads/
+.env
+.env.*
+!.env.example
+/dist/
+**secrets
+**postman
+**.vscode
+*.txt
+**.DS_Store

@@ -1,0 +1,12 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.env.*
+**/*.log
+**/.git
+**/.DS_Store
+**/dist
+assistant/.venv
+backend/src/tests
+backend/backend
+backend/uploads
