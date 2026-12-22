@@ -105,7 +105,7 @@ export async function createWorkspaceMessage(
           type: "WORKSPACE_MESSAGE",
           entityType: "MESSAGE",
           entityId: message.id,
-          message: `${message.sender.displayName} sent a message in your workspace`,
+          message: `${message.sender.username} sent a message in your workspace`,
         }),
       ),
     );
