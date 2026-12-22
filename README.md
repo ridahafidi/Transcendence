@@ -94,7 +94,7 @@ Most tables use an `id BIGINT` primary key. Foreign keys reference those IDs unl
 | `friendships` | `requester_id` and `adresse_id` reference two different users. Each pair is unique and has a pending or accepted `status VARCHAR(50)`. |
 | `workspaces`, `workspace_members` | Each workspace has a `name VARCHAR(150)` and creator. A unique `(workspace_id, user_id)` pair links members to workspaces with an owner, moderator or member role. |
 | `tasks` | Each task references a workspace, creator and optional assignee. Fields include `title VARCHAR(200)`, status, priority, due date and `version INTEGER` for concurrent edits. |
-| `conversations`, `conversation_participants`, `messages` | Each conversation belongs to a friendship or workspace. Participants use the composite key `(conversation_id, user_id)`. Messages reference a conversation and sender and store `content TEXT`. |
+| `conversations`, `messages` | Each conversation has a `type VARCHAR(50)` (`DIRECT` linked uniquely to `friendship_id`, or `WORKSPACE_CHANNEL` linked uniquely to `workspace_id`). Messages reference a conversation and `sender_id` and store `content TEXT`. |
 | `files` | `owner_id` references a user and `workspace_id` is optional. Metadata includes `storage_path TEXT`, `size_bytes BIGINT` and visibility. |
 | `notifications` | Each recipient has entries with `type VARCHAR(100)`, `message TEXT` and `is_read BOOLEAN`. |
 | `api_keys` | Each key belongs to a user and stores a unique `key_hash VARCHAR(255)`, `rate_limit_per_min INTEGER` and revocation time. |
@@ -116,7 +116,7 @@ Most tables use an `id BIGINT` primary key. Foreign keys reference those IDs unl
 | Developer access | Issue and revoke API keys and test all 7 public API endpoints with live rate-limit headers and Swagger/OpenAPI docs. | rhafidi, aezghari, yel-ouam, hajadid |
 | Analytics dashboard | View real-time workspace metrics and interactive charts (tasks created, messages sent, tasks by status), filter by workspace and custom UTC date range, and export CSV or printable PDF reports. | aezghari, yel-ouam, hajadid |
 | AI assistant (RAG & LLM) | Ask natural-language questions grounded in indexed workspace and task data via `pgvector`, and list or create workspaces and tasks through the real-time Socket.IO chat assistant interface. | iboubkri, aezghari |
-| Interface | Navigate public pages, Privacy Policy and Terms of Service, responsive mobile/desktop layouts and the component gallery (`/design`). | hajadid, yel-ouam, iboubkri |
+| Interface and browser support | Navigate public pages, Privacy Policy and Terms of Service, responsive mobile/desktop layouts and the component gallery (`/design`) with consistent behavior across Chrome, Firefox and Brave. | hajadid, yel-ouam, iboubkri |
 
 ## Modules
 
@@ -130,6 +130,7 @@ Most tables use an `id BIGINT` primary key. Foreign keys reference those IDs unl
 | Web · Custom-made design system | Minor | 1 | A shared Tailwind color palette, typography, Lucide icon set, 13+ reusable UI components (`src/components/`) and `/design` showcase keep the UI consistent. | hajadid, yel-ouam |
 | Web · File upload and management system | Minor | 1 | Supports 9 file types up to 10 MB with client + 2-stage server magic-byte validation, private/workspace access control, upload progress bars, inline image/PDF previews, downloads and deletion. | rhafidi, yel-ouam, hajadid |
 | Web · Advanced search with filters, sorting and pagination | Minor | 1 | Workspaces support search, task-count filters (`all`, `with_tasks`, `without_tasks`), sorting (`recent`, `name`, `tasks`) and pagination; Admin supports user search, role/status filtering and pagination. | aezghari, yel-ouam, hajadid |
+| Accessibility and Internationalization. Support for additional browsers | Minor | 1 | Tested and verified across Google Chrome, Mozilla Firefox and Brave with consistent UI/UX, full REST/WSS real-time support, zero console errors under strict CSP and documented browser-specific notes below. | yel-ouam, hajadid, iboubkri |
 | User Management · Standard user management and authentication | Major | 2 | Editable profiles, uploaded avatars with initials/badge fallback (self and other users), friends with live online status and public profile pages provide complete identity management. | rhafidi, aezghari, yel-ouam, hajadid |
 | User Management · Remote authentication with OAuth 2.0 | Minor | 1 | The 42 Intra OAuth 2.0 flow lets users sign in with their 42 accounts alongside standard email/password authentication. | rhafidi, yel-ouam, hajadid |
 | User Management · Advanced permissions system | Major | 2 | Global roles (`ADMIN`, `USER`) gate full user CRUD + deactivate/reactivate, while workspace roles (`OWNER`, `MODERATOR`, `MEMBER`) enforce action-level and UI-level access control. | rhafidi, aezghari, yel-ouam, hajadid |
@@ -140,7 +141,16 @@ Most tables use an `id BIGINT` primary key. Foreign keys reference those IDs unl
 
 **Module calculation** (before evaluation)
 
-10 Major × 2 points + 5 Minor × 1 point = **25 points** (14 mandatory points required + up to 5 bonus points counted = 19 points maximum).
+10 Major × 2 points + 6 Minor × 1 point = **26 points** (14 mandatory points required + up to 5 bonus points counted = 19 points maximum).
+
+### Browser Support and Known Limitations
+
+Nexa is tested and compatible with the latest stable versions of **Google Chrome** (mandatory baseline), **Mozilla Firefox** and **Brave**, covering authentication, Socket.IO over WSS, file uploads/previews, analytics charts and responsive layouts with consistent UI/UX:
+
+- **Local self-signed HTTPS/WSS certificate:** On `https://localhost`, Firefox and Brave require accepting the self-signed certificate security prompt once before WebSocket (`wss://`) connections are established.
+- **Brave Shields:** First-party cookies for `localhost` must remain allowed so `HttpOnly` refresh-token cookies persist across page reloads.
+- **Firefox PDF export:** Dashboard PDF export uses the browser's native print dialog (`window.print()`); enabling *Print backgrounds* in Firefox preserves chart and status badge colors.
+- **Strict Content Security Policy:** Zod runs in `jitless` mode so schema validation works without `unsafe-eval` warnings or errors across Chrome, Firefox and Brave.
 
 ## Individual Contributions
 
